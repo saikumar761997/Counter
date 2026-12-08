@@ -9,7 +9,9 @@ export function ActivateForm({
   binId,
   hasOldPack,
   defaultPrice,
+  closeId,
 }: {
+  closeId?: string;
   binId: string;
   hasOldPack: boolean;
   defaultPrice: number | null;
@@ -30,6 +32,7 @@ export function ActivateForm({
   return (
     <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="bin_id" value={binId} />
+      {closeId && <input type="hidden" name="close_id" value={closeId} />}
       <input type="hidden" name="price" value={price ?? ""} />
 
       {hasOldPack && (

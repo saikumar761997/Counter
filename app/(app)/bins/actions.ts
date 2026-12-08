@@ -21,6 +21,7 @@ export type ActivateState = { error: string | null };
 export async function activatePack(_prev: ActivateState, form: FormData): Promise<ActivateState> {
   await requireProfile("shift_lead");
   const binId = str(form, "bin_id");
+  const closeId = str(form, "close_id");
   const bin = await getBin(binId);
   if (!bin) return { error: "Bin not found." };
 
@@ -45,10 +46,12 @@ export async function activatePack(_prev: ActivateState, form: FormData): Promis
     p_start_ticket: start,
     p_old_pack_finished: oldFinished,
     p_game_no: str(form, "game_no") || null,
+    p_close_id: closeId || null,
   });
   if (error) return { error: error.message };
 
   revalidatePath("/bins");
+  if (closeId) back(`/close/${closeId}/bins`, { msg: `Bin ${bin.bin_no}: new pack activated. Enter its number now.` });
   back(`/bins?store=${bin.store_id}`, { msg: `Bin ${bin.bin_no}: new pack activated.` });
 }
 
@@ -93,7 +96,7 @@ export async function markPackEmpty(form: FormData) {
   const supabase = await createClient();
   const { error } = await supabase
     .from("packs")
-    .update({ status: "finished", last_counted_ticket: 0, finished_at: new Date().toISOString() })
+    .update({ status: "finished", finished_at: new Date().toISOString() })
     .eq("id", bin.pack.id);
   const path = `/bins?store=${bin.store_id}`;
   if (error) back(path, { error: error.message });
