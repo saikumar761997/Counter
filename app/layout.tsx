@@ -8,6 +8,7 @@ const grotesk = Space_Grotesk({ variable: "--font-grotesk", subsets: ["latin"] }
 export const metadata: Metadata = {
   title: "Counter",
   description: "End-of-shift close for convenience stores",
+  appleWebApp: { capable: true, title: "Counter", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };
