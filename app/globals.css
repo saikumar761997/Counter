@@ -1,26 +1,34 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-ink: #15171c;
+  --color-accent: #1f4fd6;
+  --color-warn: #c2560a;
+  --color-ok: #0b7a3e;
+  --color-muted: #5b606b;
+  --color-line: #e3e5ea;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-heading: var(--font-grotesk), var(--font-inter), sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+@layer components {
+  .field {
+    @apply min-h-14 rounded-xl border-2 border-line px-4 text-xl outline-none focus:border-accent;
+  }
+  .btn-primary {
+    @apply flex min-h-14 items-center justify-center rounded-xl bg-accent px-5 text-lg font-semibold text-white disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply flex min-h-12 items-center justify-center rounded-xl border-2 border-accent px-5 font-semibold text-accent;
+  }
+  .btn-ghost {
+    @apply min-h-11 rounded-lg px-3 font-medium text-accent;
+  }
 }
