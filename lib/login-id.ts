@@ -21,3 +21,9 @@ export function toLoginEmail(input: string): string | null {
 export function isValidPin(pin: string): boolean {
   return /^\d{6}$/.test(pin);
 }
+
+/** Random 6-digit PIN for new accounts (shown once to the manager). */
+export function generatePin(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  return String(n).padStart(6, "0");
+}

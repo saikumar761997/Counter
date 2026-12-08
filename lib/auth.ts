@@ -9,6 +9,7 @@ export type Profile = {
   full_name: string;
   role: Role;
   active: boolean;
+  home_store_id: string | null;
 };
 
 // Every protected page calls this. RLS returns no profile for a deactivated user,
@@ -20,7 +21,7 @@ export async function requireProfile(minRole: Role = "cashier"): Promise<Profile
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, org_id, full_name, role, active")
+    .select("id, org_id, full_name, role, active, home_store_id")
     .eq("id", userData.user.id)
     .maybeSingle<Profile>();
 

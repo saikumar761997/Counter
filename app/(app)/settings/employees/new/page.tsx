@@ -1,0 +1,22 @@
+import Link from "next/link";
+import { requireProfile } from "@/lib/auth";
+import { listManagedStoreIds, listStores } from "@/lib/data";
+import { InviteForm } from "./InviteForm";
+
+export default async function NewEmployeePage() {
+  const me = await requireProfile("manager");
+  const managed = await listManagedStoreIds(me.id, me.role);
+  const stores = (await listStores()).filter((s) => managed.has(s.id) && s.active);
+
+  return (
+    <>
+      <Link href="/settings/employees" className="text-sm text-accent">← Employees</Link>
+      <h1 className="font-heading text-2xl font-bold">Add employee</h1>
+      {stores.length === 0 ? (
+        <p className="text-muted">Add a store first.</p>
+      ) : (
+        <InviteForm stores={stores} isOwner={me.role === "owner"} />
+      )}
+    </>
+  );
+}
