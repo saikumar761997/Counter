@@ -123,8 +123,7 @@ create policy cover_update on public.cover_grants for update to authenticated
   with check (private.can_manage_store(store_id));
 
 -- Profiles: managers can now edit employees whose home store they manage.
-drop policy profiles_update on public.profiles;
-create policy profiles_update on public.profiles for update to authenticated
+alter policy profiles_update on public.profiles
   using (
     private.auth_active() and org_id = private.auth_org()
     and (private.has_role_at_least('owner') or private.can_manage_store(home_store_id))
