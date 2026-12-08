@@ -53,6 +53,9 @@ export default async function HomePage({
         ))}
       </section>
 
+      {me.role === "shift_lead" && (
+        <Link href="/bins" className="btn-secondary">Scratch bins (activate packs)</Link>
+      )}
       {hasRoleAtLeast(me.role, "manager") && (
         <div className="flex flex-col gap-3">
           <Link href="/tonight" className="btn-secondary">Tonight</Link>

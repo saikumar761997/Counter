@@ -9,8 +9,11 @@ export default async function SettingsPage() {
       <nav className="flex flex-col gap-3">
         <Link href="/settings/stores" className="btn-secondary">Stores</Link>
         <Link href="/settings/employees" className="btn-secondary">Employees</Link>
+        <Link href="/bins" className="btn-secondary">Scratch bins</Link>
+        <Link href="/settings/cartons" className="btn-secondary">Carton brands</Link>
+        <Link href="/settings/audit" className="btn-secondary">Change log</Link>
       </nav>
-      <p className="text-sm text-muted">Bins, carton brands and checklists arrive in later steps.</p>
+      <p className="text-sm text-muted">Checklists arrive in a later step.</p>
     </>
   );
 }
