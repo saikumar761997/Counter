@@ -37,6 +37,10 @@ export function InviteForm({ stores, isOwner }: { stores: Store[]; isOwner: bool
         <span className="text-sm font-medium">Email or cell phone (their login)</span>
         <input name="login" required className="field" autoCapitalize="none" autoComplete="off" />
       </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">6-digit PIN (leave blank to make one up for them)</span>
+        <input name="pin" className="field font-heading tracking-widest" inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="off" />
+      </label>
       <RoleSelect allowAll={isOwner} />
       <HomeStoreSelect stores={stores} />
       <StoreChecks name="allowed" label="Also allowed to work at" stores={stores} checked={new Set()} />

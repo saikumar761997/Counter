@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generatePin, normalizeUsPhone, toLoginEmail } from "@/lib/login-id";
+import { isValidPin, generatePin, normalizeUsPhone, toLoginEmail } from "@/lib/login-id";
 import { parseDollars } from "@/lib/money";
 import { CHANGE_SAFE, DEFAULT_UNITS } from "@/lib/change-safe";
 import { ROLES, type Role } from "@/lib/roles";
@@ -109,7 +109,9 @@ export async function inviteEmployee(_prev: InviteState, form: FormData): Promis
   const admin = createAdminClient();
   if (!admin) return { error: NO_SECRET };
 
-  const pin = generatePin();
+  const chosen = str(form, "pin");
+  if (chosen && !isValidPin(chosen)) return { error: "PIN must be exactly 6 digits." };
+  const pin = chosen || generatePin();
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email: loginEmail,
     password: pin,
@@ -236,9 +238,11 @@ export type PinState = { error: string | null; pin?: string };
 export async function resetPin(_prev: PinState, form: FormData): Promise<PinState> {
   const empId = str(form, "id");
   await loadManageable(empId);
+  const chosen = str(form, "pin");
+  if (chosen && !isValidPin(chosen)) return { error: "PIN must be exactly 6 digits." };
   const admin = createAdminClient();
   if (!admin) return { error: NO_SECRET };
-  const pin = generatePin();
+  const pin = chosen || generatePin();
   const { error } = await admin.auth.admin.updateUserById(empId, { password: pin });
   if (error) return { error: error.message };
   return { error: null, pin };
