@@ -250,13 +250,14 @@ export function buildCloseInput(
   };
 }
 
-export const STEPS = ["pos", "bins", "cash", "cartons", "photos", "review"] as const;
+export const STEPS = ["pos", "bins", "cash", "cartons", "checklist", "photos", "review"] as const;
 export type Step = (typeof STEPS)[number];
 export const STEP_LABEL: Record<Step, string> = {
   pos: "Till report",
   bins: "Lottery bins",
   cash: "Cash",
   cartons: "Cartons",
+  checklist: "Closing checklist",
   photos: "Photos",
   review: "Result",
 };

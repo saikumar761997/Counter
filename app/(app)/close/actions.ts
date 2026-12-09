@@ -4,6 +4,8 @@ import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { buildCloseInput, getBinHistory, getCloseBundle, STEPS, type Step } from "@/lib/close-data";
 import { computeClose } from "@/lib/close-math";
+import { getClosingChecklist } from "@/lib/checklist";
+import { checklistCheck } from "@/lib/checklist-check";
 import { getStore } from "@/lib/data";
 import { parseDollars } from "@/lib/money";
 import { hasRoleAtLeast } from "@/lib/roles";
@@ -163,6 +165,32 @@ export async function saveStep(form: FormData) {
     if (errors.length && strict) go(here, { error: errors.join(" ") });
   }
 
+  if (step === "checklist") {
+    const { tasks, done } = await getClosingChecklist(closeId, bundle.close.store_id);
+    const known = new Set(tasks.map((t) => t.id));
+    const posted = form.getAll("task").map(String).filter((id) => known.has(id));
+    const add = posted.filter((id) => form.get(`done_${id}`) === "on" && !done.has(id));
+    const remove = posted.filter((id) => form.get(`done_${id}`) !== "on" && done.has(id));
+    if (add.length) {
+      const label = new Map(tasks.map((t) => [t.id, t.label]));
+      const { error } = await supabase.from("checklist_ticks").insert(
+        add.map((id) => ({
+          org_id: bundle.close.org_id,
+          store_id: bundle.close.store_id,
+          task_id: id,
+          kind: "closing",
+          label: label.get(id)!,
+          user_id: me.id,
+          close_id: closeId,
+        })),
+      );
+      if (error && error.code !== "23505") go(here, { error: "Couldn't save the checklist. Try again." });
+    }
+    if (remove.length) {
+      await supabase.from("checklist_ticks").delete().eq("close_id", closeId).in("task_id", remove);
+    }
+  }
+
   // photos: uploaded from the browser as they're taken; nothing to save here.
 
   if (activateBin && UUID.test(activateBin)) go(`/bins/${activateBin}/activate`, { close: closeId });
@@ -189,6 +217,9 @@ export async function submitClose(form: FormData) {
 
   const history = await getBinHistory(store.id, closeId);
   const result = computeClose(buildCloseInput(bundle, store.tolerance_cents, history));
+  const checklist = await getClosingChecklist(closeId, store.id);
+  const clCheck = checklistCheck(checklist.tasks, checklist.done);
+  if (clCheck) result.checks.push(clCheck);
   const byNo = new Map(result.bins.map((b) => [b.binNo, b]));
 
   const supabase = await createClient();

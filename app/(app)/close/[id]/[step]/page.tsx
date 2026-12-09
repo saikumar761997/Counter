@@ -12,6 +12,8 @@ import {
   type Step,
 } from "@/lib/close-data";
 import { computeClose } from "@/lib/close-math";
+import { getClosingChecklist } from "@/lib/checklist";
+import { checklistCheck } from "@/lib/checklist-check";
 import { formatCents } from "@/lib/money";
 import { hasRoleAtLeast } from "@/lib/roles";
 import { Notice } from "@/components/ui/Notice";
@@ -54,6 +56,8 @@ export default async function CloseStepPage({
     hasRoleAtLeast(me.role, "manager") && (await listManagedStoreIds(me.id, me.role)).has(close.store_id);
   const editing = close.status === "submitted" && canManage && edit === "1";
   if (close.status === "submitted" && step !== "review" && !editing) redirect(`/close/${id}/review`);
+
+  const checklist = step === "checklist" || step === "review" ? await getClosingChecklist(close.id, close.store_id) : null;
 
   const body = (() => {
     switch (step) {
@@ -153,6 +157,31 @@ export default async function CloseStepPage({
           </>
         );
 
+      case "checklist":
+        return !checklist || checklist.tasks.length === 0 ? (
+          <p className="text-muted">No closing checklist at this store.</p>
+        ) : (
+          <>
+            <p className="text-muted">Tick each task you finished.</p>
+            {checklist.tasks.map((t) => (
+              <label
+                key={t.id}
+                className="flex min-h-14 items-center gap-3 rounded-xl border-2 border-line px-4 has-[:checked]:border-ok/50 has-[:checked]:bg-ok/5"
+              >
+                <input type="hidden" name="task" value={t.id} />
+                <input type="hidden" name={`label_${t.id}`} value={t.label} />
+                <input
+                  type="checkbox"
+                  name={`done_${t.id}`}
+                  defaultChecked={checklist.done.has(t.id)}
+                  className="size-6 shrink-0 accent-[#0b7a3e]"
+                />
+                <span className="font-medium">{t.label}</span>
+              </label>
+            ))}
+          </>
+        );
+
       case "photos": {
         const counts: Record<string, number> = {};
         for (const p of bundle.photos) counts[p.kind] = (counts[p.kind] ?? 0) + 1;
@@ -224,6 +253,8 @@ export default async function CloseStepPage({
 
     const history = await getBinHistory(close.store_id, close.id);
     const result = computeClose(buildCloseInput(bundle, store.tolerance_cents, history));
+    const clCheck = checklist ? checklistCheck(checklist.tasks, checklist.done) : null;
+    if (clCheck) result.checks.push(clCheck);
     return (
       <>
         <WizardHeader step={step} storeName={store.name} />

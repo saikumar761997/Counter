@@ -11,9 +11,10 @@ export default async function SettingsPage() {
         <Link href="/settings/employees" className="btn-secondary">Employees</Link>
         <Link href="/bins" className="btn-secondary">Scratch bins</Link>
         <Link href="/settings/cartons" className="btn-secondary">Carton brands</Link>
+        <Link href="/settings/checklists" className="btn-secondary">Checklists</Link>
+        <Link href="/timesheet" className="btn-secondary">Timesheets</Link>
         <Link href="/settings/audit" className="btn-secondary">Change log</Link>
       </nav>
-      <p className="text-sm text-muted">Checklists arrive in a later step.</p>
     </>
   );
 }
