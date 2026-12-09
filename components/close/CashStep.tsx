@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { RESTORE_EVENT, type RestoreDetail } from "./DraftKeeper";
 import { CHANGE_SAFE, DEFAULT_UNITS } from "@/lib/change-safe";
 import { formatCents } from "@/lib/money";
 
@@ -17,6 +18,20 @@ export function SafeDrops({ initial }: { initial: { time: string | null; amountC
       : [{ key: 0, time: "", amount: "" }],
   );
   const [nextKey, setNextKey] = useState(drops.length);
+
+  // Put back drops saved on this phone (e.g. after the signal dropped).
+  useEffect(() => {
+    function onRestore(e: Event) {
+      const v = (e as CustomEvent<RestoreDetail>).detail.values;
+      const amounts = v.drop_amount ?? [];
+      if (!amounts.length) return;
+      const times = v.drop_time ?? [];
+      setDrops(amounts.map((a, i) => ({ key: 1000 + i, amount: a, time: times[i] ?? "" })));
+      setNextKey(1000 + amounts.length);
+    }
+    window.addEventListener(RESTORE_EVENT, onRestore);
+    return () => window.removeEventListener(RESTORE_EVENT, onRestore);
+  }, []);
 
   const update = (key: number, patch: Partial<Drop>) =>
     setDrops((ds) => ds.map((d) => (d.key === key ? { ...d, ...patch } : d)));

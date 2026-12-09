@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Camera, Check } from "lucide-react";
 import { createBrowser } from "@/lib/supabase/browser";
 
 const KINDS = [
@@ -60,10 +61,9 @@ export function PhotosStep({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-muted">Optional. Photos are kept as proof only.</p>
+    <div className="grid grid-cols-2 gap-3">
       {KINDS.map(({ kind, label }) => (
-        <label key={kind} className="btn-secondary cursor-pointer gap-2">
+        <label key={kind} className="card flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 p-3 text-sm font-semibold active:scale-[0.98]">
           <input
             type="file"
             accept="image/*"
@@ -72,11 +72,18 @@ export function PhotosStep({
             disabled={busy !== null}
             onChange={(e) => upload(kind, e.target.files?.[0])}
           />
-          {busy === kind ? "Uploading…" : `📷 ${label}`}
-          {counts[kind] ? <span className="text-ok">✓ {counts[kind]}</span> : null}
+          {counts[kind] ? (
+            <span className="grid size-9 place-items-center rounded-full bg-[#ecfdf3] text-[#079455]">
+              <Check size={18} strokeWidth={2.5} aria-hidden />
+            </span>
+          ) : (
+            <Camera size={24} className="text-[#475467]" aria-hidden />
+          )}
+          {busy === kind ? "Uploading…" : label}
+          {counts[kind] ? <span className="text-xs font-medium text-ok">{counts[kind]} added</span> : null}
         </label>
       ))}
-      {error && <p className="font-medium text-warn">{error}</p>}
+      {error && <p className="col-span-2 font-medium text-warn">{error}</p>}
     </div>
   );
 }

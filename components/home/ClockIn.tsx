@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { suggestStore } from "@/lib/geo";
+import { MapPin, Store } from "lucide-react";
 import { clockIn } from "@/app/(app)/time/actions";
 
 type S = { id: string; name: string; number: string | null; lat: number | null; lng: number | null; geofence_m: number };
@@ -10,7 +11,7 @@ type Geo = "asking" | "found" | "none" | "denied" | "unsupported";
 function Submit({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <button className="btn-primary w-full text-xl" disabled={pending}>
+    <button className="btn-primary min-h-16 w-full text-xl" disabled={pending}>
       {pending ? "Clocking in…" : label}
     </button>
   );
@@ -56,36 +57,60 @@ export function ClockIn({ stores, homeStoreId }: { stores: S[]; homeStoreId: str
   const chosen = stores.find((s) => s.id === storeId);
   const label = (s: S) => `${s.number ? `#${s.number} ` : ""}${s.name}`;
 
-  return (
-    <form action={clockIn} className="flex flex-col gap-3">
-      <input type="hidden" name="store_id" value={storeId} />
-      {geo === "asking" && <p className="text-sm text-muted">Finding your store…</p>}
-      {geo === "found" && chosen && <p className="text-sm text-ok">You&apos;re at {label(chosen)}.</p>}
-      {(geo === "denied" || geo === "unsupported") && <p className="text-sm text-muted">Location is off. Pick your store.</p>}
-      {geo === "none" && anyGps && <p className="text-sm text-muted">Not near a store we know. Pick yours.</p>}
+  const status =
+    geo === "asking"
+      ? "Finding your store…"
+      : geo === "found"
+        ? "Found by location"
+        : geo === "denied" || geo === "unsupported"
+          ? "Location is off. Pick your store."
+          : anyGps
+            ? "Not near a store we know. Pick yours."
+            : stores.length > 1
+              ? "Pick your store"
+              : "Your store";
 
-      {picking ? (
+  return (
+    <form action={clockIn} className="card flex flex-col gap-4 p-5">
+      <input type="hidden" name="store_id" value={storeId} />
+      {!picking && chosen && (
+        <div className="flex items-center gap-3">
+          <span className={`grid size-10 shrink-0 place-items-center rounded-[11px] ${geo === "found" ? "bg-[#ecfdf3] text-[#079455]" : "bg-[#f2f4f7] text-[#475467]"}`}>
+            {geo === "found" ? <MapPin size={19} aria-hidden /> : <Store size={19} aria-hidden />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{geo === "found" ? `You're at ${label(chosen)}` : label(chosen)}</span>
+            <span className="block text-[13px] text-muted">
+              {status}
+              {stores.length > 1 && (
+                <>
+                  {" · "}
+                  <button type="button" className="font-semibold text-accent" onClick={() => setPicking(true)}>
+                    change
+                  </button>
+                </>
+              )}
+            </span>
+          </span>
+        </div>
+      )}
+      {picking && (
         <div className="flex flex-col gap-2" role="radiogroup" aria-label="Store">
+          <p className="text-sm font-medium text-muted">{status}</p>
           {stores.map((s) => (
             <label
               key={s.id}
-              className={`flex min-h-12 items-center gap-3 rounded-2xl border bg-white px-4 font-semibold ${
-                s.id === storeId ? "border-accent" : "border-line"
+              className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 font-semibold ${
+                s.id === storeId ? "border-ink bg-[#f9fafb]" : "border-line"
               }`}
             >
-              <input type="radio" name="pick" checked={s.id === storeId} onChange={() => setStoreId(s.id)} className="size-5" />
+              <input type="radio" name="pick" checked={s.id === storeId} onChange={() => setStoreId(s.id)} className="size-5 accent-[#0e1116]" />
               {label(s)}
             </label>
           ))}
         </div>
-      ) : (
-        stores.length > 1 && (
-          <button type="button" className="btn-ghost self-start" onClick={() => setPicking(true)}>
-            Not {chosen?.name}? Pick another store
-          </button>
-        )
       )}
-      <Submit label={chosen && stores.length > 1 ? `Clock in · ${chosen.name}` : "Clock in"} />
+      <Submit label={picking && chosen && stores.length > 1 ? `Clock in · ${chosen.name}` : "Clock in"} />
     </form>
   );
 }

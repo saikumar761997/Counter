@@ -1,8 +1,11 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, ChevronDown, Delete, Search } from "lucide-react";
+import type { TicketCode } from "@/lib/ticket-barcode";
+import { TicketScanner } from "./TicketScanner";
 import { computeBin, type BinInput } from "@/lib/close-math";
 import { formatCents } from "@/lib/money";
+import { RESTORE_EVENT, type RestoreDetail } from "./DraftKeeper";
 
 export type BinView = {
   binId: string;
@@ -17,15 +20,27 @@ export type BinView = {
   input: BinInput;
 };
 
+function tap() {
+  // A tiny buzz on Android. iPhones ignore it.
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(6);
+}
+
+/**
+ * Bins with our own number pad: tap a bin, type the next ticket, and it jumps to the next bin
+ * by itself once the number has as many digits as the last count (it can't have more).
+ */
 export function BinsStep({
   bins,
   canActivate,
   tillScratchCents,
+  focusBin,
 }: {
   bins: BinView[];
   canActivate: boolean;
   /** Scratch sales from the till report, once entered. */
   tillScratchCents: number | null;
+  /** Bin number to open first (from "Recount these bins"). */
+  focusBin?: number | null;
 }) {
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(bins.map((b) => [b.binId, b.nowTicket === null ? "" : String(b.nowTicket)])),
@@ -33,11 +48,36 @@ export function BinsStep({
   const [finished, setFinished] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(bins.map((b) => [b.binId, b.packFinished])),
   );
-  const [open, setOpen] = useState<string | null>(null);
+  const usable = useMemo(() => bins.filter((b) => b.baseline !== null || b.newPack), [bins]);
+  const [open, setOpen] = useState<string | null>(
+    () => (focusBin == null ? null : (usable.find((x) => x.binNo === focusBin)?.binId ?? null)),
+  );
+  const [fresh, setFresh] = useState(true); // first key replaces the old value
   const [jump, setJump] = useState("");
   const [jumpMsg, setJumpMsg] = useState<string | null>(null);
-  const inputs = useRef(new Map<string, HTMLInputElement>());
-  const cards = useRef(new Map<string, HTMLDivElement>());
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState<string | null>(null);
+  const rows = useRef(new Map<string, HTMLDivElement>());
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Put back numbers saved on this phone (e.g. after the signal dropped).
+  useEffect(() => {
+    function onRestore(e: Event) {
+      const { values: v } = (e as CustomEvent<RestoreDetail>).detail;
+      setValues((cur) => {
+        const out = { ...cur };
+        for (const b of bins) if (v[`now_${b.binId}`] !== undefined) out[b.binId] = v[`now_${b.binId}`][0] ?? "";
+        return out;
+      });
+      setFinished((cur) => {
+        const out = { ...cur };
+        for (const b of bins) out[b.binId] = v[`finished_${b.binId}`]?.[0] === "on";
+        return out;
+      });
+    }
+    window.addEventListener(RESTORE_EVENT, onRestore);
+    return () => window.removeEventListener(RESTORE_EVENT, onRestore);
+  }, [bins]);
 
   const live = useMemo(() => {
     const per = new Map<string, ReturnType<typeof computeBin>>();
@@ -52,220 +92,338 @@ export function BinsStep({
     return { per, total };
   }, [bins, values, finished]);
 
-  const changed = bins.filter((b) => values[b.binId] !== "" || finished[b.binId]).length;
-  const usable = bins.filter((b) => b.baseline !== null || b.newPack);
+  const select = useCallback((id: string | null) => {
+    if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    setOpen(id);
+    setFresh(true);
+    if (id) requestAnimationFrame(() => rows.current.get(id)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  }, []);
 
-  /** Open a bin and raise the keypad. Runs inside the tap so phones show the keyboard. */
-  function openBin(id: string | null) {
-    flushSync(() => setOpen(id));
-    if (!id) return;
-    const input = inputs.current.get(id);
-    cards.current.get(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
-    input?.focus({ preventScroll: true });
-  }
+  const nextAfter = useCallback(
+    (id: string) => {
+      const i = usable.findIndex((b) => b.binId === id);
+      return usable[i + 1]?.binId ?? null;
+    },
+    [usable],
+  );
 
-  function nextAfter(id: string) {
-    const i = usable.findIndex((b) => b.binId === id);
-    return usable[i + 1]?.binId ?? null;
-  }
+  const press = useCallback(
+    (key: string) => {
+      if (!open) return;
+      tap();
+      const bin = usable.find((b) => b.binId === open);
+      if (!bin) return;
+      if (key === "next") return select(nextAfter(open));
+      if (key === "del") {
+        setFresh(false);
+        setValues((v) => ({ ...v, [open]: v[open].slice(0, -1) }));
+        return;
+      }
+      const cur = fresh ? "" : values[open];
+      const val = (cur + key).replace(/^0+(?=\d)/, "").slice(0, 4);
+      setFresh(false);
+      setValues((v) => ({ ...v, [open]: val }));
+      if (finished[open]) setFinished((f) => ({ ...f, [open]: false }));
+      // Same number of digits as the last count = the number is complete. Move on.
+      const base = bin.newPack ? bin.newPack.startTicket : bin.baseline;
+      if (base !== null && val.length >= String(base).length) {
+        const nxt = nextAfter(open);
+        if (advanceTimer.current) clearTimeout(advanceTimer.current);
+        advanceTimer.current = setTimeout(() => select(nxt), 220);
+      }
+    },
+    [open, usable, fresh, values, finished, nextAfter, select],
+  );
+
+  const onScan = useCallback(
+    (t: TicketCode) => {
+      setScanning(false);
+      if (!open) return;
+      setValues((v) => ({ ...v, [open]: String(t.ticket) }));
+      setFinished((f) => ({ ...f, [open]: false }));
+      setFresh(true);
+      setScanned(`Scanned ${t.game}-${t.pack}-${String(t.ticket).padStart(3, "0")}`);
+      const nxt = nextAfter(open);
+      if (advanceTimer.current) clearTimeout(advanceTimer.current);
+      advanceTimer.current = setTimeout(() => {
+        setScanned(null);
+        select(nxt);
+      }, 900);
+    },
+    [open, nextAfter, select],
+  );
+  const closeScan = useCallback(() => setScanning(false), []);
+
+  // A real keyboard works too (handy on a tablet or laptop).
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === "Backspace") press("del");
+      else if (e.key === "Enter" || e.key === "Tab") press("next");
+      else if (e.key === "Escape") select(null);
+      else return;
+      e.preventDefault();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, press, select]);
+
+  // Opened from "Recount these bins": bring that bin into view once.
+  useEffect(() => {
+    if (focusBin == null) return;
+    const b = usable.find((x) => x.binNo === focusBin);
+    if (b) requestAnimationFrame(() => rows.current.get(b.binId)?.scrollIntoView({ block: "center" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function doJump() {
-    const n = Number(jump);
-    const target = usable.find((b) => b.binNo === n);
+    const target = usable.find((b) => b.binNo === Number(jump));
     if (!target) {
       setJumpMsg(jump ? `No bin ${jump} with a pack.` : null);
       return;
     }
     setJumpMsg(null);
     setJump("");
-    openBin(target.binId);
+    (document.activeElement as HTMLElement | null)?.blur();
+    select(target.binId);
   }
 
   const gap = tillScratchCents === null ? null : live.total - tillScratchCents;
+  const openBin = usable.find((b) => b.binId === open) ?? null;
+  const openNext = open ? nextAfter(open) : null;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="sticky top-0 z-10 -mx-5 flex flex-col gap-1 border-b border-line bg-white/95 px-5 py-2 backdrop-blur">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm text-muted">{changed} changed</span>
-          {gap === null ? (
-            <span className="font-heading text-lg font-bold">Counted {formatCents(live.total)}</span>
-          ) : (
-            <span className="text-right font-heading text-base font-bold tabular-nums">
-              Counted {formatCents(live.total)} · Till {formatCents(tillScratchCents!)} ·{" "}
-              <span className={gap === 0 ? "text-ok" : "text-warn"}>Gap {formatCents(gap)}</span>
-            </span>
-          )}
-        </div>
-        {bins.length > 12 && (
-          <div className="flex items-center gap-2">
-            <label htmlFor="jump-bin" className="shrink-0 text-sm font-medium">
-              Jump to bin #
-            </label>
-            <input
-              id="jump-bin"
-              value={jump}
-              onChange={(e) => setJump(e.target.value.replace(/\D/g, ""))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  doJump();
-                }
-              }}
-              inputMode="numeric"
-              enterKeyHint="go"
-              autoComplete="off"
-              className="min-h-11 w-20 rounded-lg border border-[#d0d5dd] bg-white px-2 text-center text-lg outline-none focus:border-accent"
-            />
+    <div className="flex flex-col gap-3">
+      {/* Every bin posts its value, open or not. */}
+      {bins.map((b) => (
+        <span key={b.binId} hidden>
+          <input type="hidden" name={`now_${b.binId}`} value={finished[b.binId] ? "" : values[b.binId]} />
+          {finished[b.binId] && <input type="hidden" name={`finished_${b.binId}`} value="on" />}
+        </span>
+      ))}
+
+      {bins.length > 12 && (
+        <div className="card flex items-center gap-2 px-3">
+          <Search size={18} className="text-faint" aria-hidden />
+          <label htmlFor="jump-bin" className="sr-only">
+            Jump to bin number
+          </label>
+          <input
+            id="jump-bin"
+            value={jump}
+            onChange={(e) => setJump(e.target.value.replace(/\D/g, ""))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                doJump();
+              }
+            }}
+            inputMode="numeric"
+            enterKeyHint="go"
+            autoComplete="off"
+            placeholder="Jump to bin #"
+            className="min-h-12 flex-1 bg-transparent text-base outline-none placeholder:text-faint"
+          />
+          {jump && (
             <button type="button" onClick={doJump} className="btn-ghost">
               Go
             </button>
-            {jumpMsg && <span className="text-sm text-warn">{jumpMsg}</span>}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
+      {jumpMsg && <p className="-mt-1 text-sm text-warn">{jumpMsg}</p>}
 
-      {bins.map((b) => {
-        const r = live.per.get(b.binId)!;
-        const isOpen = open === b.binId;
-        const empty = b.baseline === null && !b.newPack;
-        const next = nextAfter(b.binId);
-        return (
-          <div
-            key={b.binId}
-            ref={(el) => {
-              if (el) cards.current.set(b.binId, el);
-            }}
-            className={`scroll-mt-28 rounded-2xl border bg-white p-3 ${r.flags.length ? "border-warn" : isOpen ? "border-accent" : "border-line"}`}
-          >
-            <button
-              type="button"
-              onClick={() => openBin(isOpen ? null : b.binId)}
-              className="flex min-h-11 w-full items-center gap-3 text-left"
-              disabled={empty}
+      <div className="card overflow-hidden">
+        {bins.map((b, i) => {
+          const r = live.per.get(b.binId)!;
+          const isOpen = open === b.binId;
+          const empty = b.baseline === null && !b.newPack;
+          const v = values[b.binId];
+          const base = b.newPack ? b.newPack.startTicket : b.baseline;
+          const price = b.newPack ? b.newPack.priceCents : (b.priceCents ?? 0);
+          return (
+            <div
+              key={b.binId}
+              ref={(el) => {
+                if (el) rows.current.set(b.binId, el);
+              }}
+              className={`scroll-mt-24 ${i ? "border-t border-[#f0f1f4]" : ""} ${isOpen ? "bg-[#f8f9ff]" : ""}`}
             >
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-ink font-heading text-lg font-bold text-white">
-                {b.binNo}
-              </span>
-              <span className="flex-1">
-                {empty ? (
-                  <span className="text-muted">Empty bin (skipped)</span>
-                ) : (
-                  <>
-                    <span className="block font-semibold">
-                      {b.newPack ? b.newPack.game : b.game} · {formatCents(b.newPack ? b.newPack.priceCents : (b.priceCents ?? 0))}
-                    </span>
-                    <span className="block text-sm text-muted">
-                      {b.newPack ? `New pack, starts #${b.newPack.startTicket}` : `Last #${b.baseline}`}
-                      {values[b.binId] !== "" && !isOpen ? ` → now #${values[b.binId]}` : ""}
-                      {finished[b.binId] && !isOpen ? " · pack finished" : ""}
-                    </span>
-                  </>
-                )}
-              </span>
-              {!empty && (
-                <span className="text-right text-sm">
-                  {r.sold > 0 ? (
-                    <span className="font-semibold">
-                      {r.sold} sold
-                      <br />
-                      {formatCents(r.amountCents)}
-                    </span>
+              <button
+                type="button"
+                onClick={() => (empty ? undefined : select(isOpen ? null : b.binId))}
+                className="flex min-h-[64px] w-full items-center gap-3 px-4 py-2.5 text-left"
+                aria-expanded={isOpen}
+              >
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-[11px] font-heading text-[15px] font-bold ${
+                    isOpen ? "bg-ink text-white" : "bg-[#f2f4f7] text-[#344054]"
+                  }`}
+                >
+                  {b.binNo}
+                </span>
+                <span className="min-w-0 flex-1">
+                  {empty ? (
+                    <span className="text-muted">Empty bin</span>
                   ) : (
-                    <span className="text-muted">Unchanged</span>
+                    <>
+                      <span className="block truncate font-semibold">
+                        {formatCents(price).replace(".00", "")} {b.newPack ? b.newPack.game : b.game}
+                      </span>
+                      <span className="block text-[13px] text-muted">
+                        {b.newPack ? `New pack · starts ${b.newPack.startTicket}` : `was ${b.baseline}`}
+                        {finished[b.binId] ? (
+                          " · sold out"
+                        ) : r.sold > 0 ? (
+                          <>
+                            {" "}
+                            · sold {r.sold} · <b className="font-semibold text-ok">{formatCents(r.amountCents)}</b>
+                          </>
+                        ) : v !== "" && r.flags.length === 0 ? (
+                          " · no change"
+                        ) : null}
+                      </span>
+                    </>
                   )}
                 </span>
-              )}
-            </button>
-
-            {/* Hidden inputs keep values posted while the bin is collapsed. */}
-            {!isOpen && <input type="hidden" name={`now_${b.binId}`} value={values[b.binId]} />}
-            {finished[b.binId] && !isOpen && <input type="hidden" name={`finished_${b.binId}`} value="on" />}
-            {!isOpen && r.flags.map((f, i) => (
-              <p key={i} className="mt-1 text-sm font-medium text-warn">
-                {f.message}
-              </p>
-            ))}
-
-            {isOpen && !empty && (
-              <div className="mt-3 flex flex-col gap-3">
-                {!finished[b.binId] && (
-                  <label className="flex items-center gap-3">
-                    <span className="w-24 text-sm font-medium">Now at #</span>
-                    <input
-                      ref={(el) => {
-                        if (el) inputs.current.set(b.binId, el);
-                      }}
-                      name={`now_${b.binId}`}
-                      value={values[b.binId]}
-                      onChange={(e) => setValues((v) => ({ ...v, [b.binId]: e.target.value.replace(/\D/g, "") }))}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault(); // don't submit the form; go to the next bin instead
-                          openBin(next);
-                        }
-                      }}
-                      inputMode="numeric"
-                      pattern="\d*"
-                      enterKeyHint={next ? "next" : "done"}
-                      autoComplete="off"
-                      placeholder={String(b.newPack ? b.newPack.startTicket : b.baseline)}
-                      className="field flex-1 text-center font-heading text-2xl"
-                    />
-                  </label>
+                {!empty && (
+                  <span
+                    className={`grid h-12 w-[78px] shrink-0 place-items-center rounded-xl border font-heading text-xl font-bold tabular-nums ${
+                      isOpen
+                        ? "border-2 border-accent bg-white shadow-[0_0_0_4px_rgba(53,56,205,0.15)]"
+                        : r.flags.length
+                          ? "border-warn bg-white text-warn"
+                          : "border-[#d0d5dd] bg-white"
+                    } ${v === "" && !finished[b.binId] ? "font-medium text-[#c4c9d2]" : ""}`}
+                  >
+                    {finished[b.binId] ? "—" : v !== "" ? v : base}
+                    {isOpen && <span className="sr-only">editing</span>}
+                  </span>
                 )}
-                {!b.newPack && (
-                  <label className="flex min-h-11 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      name={`finished_${b.binId}`}
-                      checked={finished[b.binId]}
-                      onChange={(e) => setFinished((f) => ({ ...f, [b.binId]: e.target.checked }))}
-                      className="size-6 accent-accent"
-                    />
-                    <span>Pack finished (sold out, bin empty)</span>
-                  </label>
-                )}
-                {finished[b.binId] && <input type="hidden" name={`now_${b.binId}`} value="" />}
-                {r.flags.map((f, i) => (
-                  <p key={i} className="text-sm font-medium text-warn">
-                    {f.message}
-                  </p>
-                ))}
-                <div className="flex items-center justify-between gap-2">
-                  {canActivate ? (
-                    <button
-                      name="dir"
-                      value={`activate:${b.binId}`}
-                      formNoValidate
-                      className="min-h-11 text-sm font-semibold text-accent underline"
-                    >
-                      Activate new pack
-                    </button>
-                  ) : (
-                    <span />
+              </button>
+
+              {r.flags.map((f, k) => (
+                <p key={k} className="-mt-1 px-4 pb-2 pl-[68px] text-[13px] font-medium text-warn">
+                  {f.message}
+                </p>
+              ))}
+
+              {isOpen && !empty && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-3 pl-[68px]">
+                  {!b.newPack && (
+                    <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                      <input
+                        type="checkbox"
+                        checked={finished[b.binId]}
+                        onChange={(e) => setFinished((f) => ({ ...f, [b.binId]: e.target.checked }))}
+                        className="size-5 accent-[#0e1116]"
+                      />
+                      Pack sold out
+                    </label>
                   )}
-                  {next && (
-                    <button type="button" onClick={() => openBin(next)} className="btn-ghost">
-                      Next bin →
+                  {canActivate && (
+                    <button name="dir" value={`activate:${b.binId}`} formNoValidate className="min-h-11 text-sm font-semibold text-accent">
+                      New pack in this bin
                     </button>
                   )}
                 </div>
-              </div>
-            )}
-            {empty && canActivate && (
+              )}
+              {empty && canActivate && (
+                <button
+                  name="dir"
+                  value={`activate:${b.binId}`}
+                  formNoValidate
+                  className="-mt-2 min-h-11 px-4 pb-2 pl-[68px] text-sm font-semibold text-accent"
+                >
+                  Activate a pack in bin {b.binNo}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex items-baseline justify-between px-1 text-sm font-semibold">
+        <span className="text-muted">Counted so far</span>
+        <span className="tabular-nums">
+          {formatCents(live.total)}
+          {tillScratchCents !== null && (
+            <span className="font-medium text-faint">
+              {" "}
+              · till {formatCents(tillScratchCents)}
+              {gap === 0 && <span className="text-ok"> · matches</span>}
+            </span>
+          )}
+        </span>
+      </div>
+
+      {/* Room so the last bins can scroll above the pad. */}
+      {openBin && <div className="h-[300px]" aria-hidden />}
+
+      {scanning && openBin && <TicketScanner title={`Scan bin ${openBin.binNo}`} onResult={onScan} onClose={closeScan} />}
+
+      {openBin && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md rounded-t-3xl border-t border-line bg-white px-4 pt-3 pb-[max(env(safe-area-inset-bottom),14px)] shadow-[0_-12px_32px_-12px_rgba(16,24,40,0.25)]"
+          role="group"
+          aria-label={`Number pad for bin ${openBin.binNo}`}
+        >
+          <div className="mb-2 flex items-center justify-between px-1">
+            <p className="text-sm font-semibold">
+              Bin {openBin.binNo}{" "}
+              <span className={`font-medium ${scanned ? "text-ok" : "text-muted"}`}>· {scanned ?? "next ticket to sell"}</span>
+            </p>
+            <span className="flex items-center gap-2">
               <button
-                name="dir"
-                value={`activate:${b.binId}`}
-                formNoValidate
-                className="mt-2 min-h-11 text-sm font-semibold text-accent underline"
+                type="button"
+                onClick={() => setScanning(true)}
+                className="flex h-9 items-center gap-1.5 rounded-full bg-[#eef4ff] px-3 text-sm font-semibold text-accent"
               >
-                Activate a pack in bin {b.binNo}
+                <Camera size={16} aria-hidden /> Scan
               </button>
-            )}
+              <button type="button" onClick={() => select(null)} className="grid size-9 place-items-center rounded-full bg-[#f2f4f7]" aria-label="Hide number pad">
+                <ChevronDown size={18} aria-hidden />
+              </button>
+            </span>
           </div>
-        );
-      })}
+          <div className="grid grid-cols-3 gap-2">
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => press(k)}
+                className="h-[52px] rounded-xl bg-[#f2f4f7] font-heading text-2xl font-semibold transition active:scale-95 active:bg-[#e4e7ec]"
+              >
+                {k}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => press("del")}
+              className="grid h-[52px] place-items-center rounded-xl bg-[#f2f4f7] transition active:scale-95"
+              aria-label="Delete"
+            >
+              <Delete size={22} aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => press("0")}
+              className="h-[52px] rounded-xl bg-[#f2f4f7] font-heading text-2xl font-semibold transition active:scale-95 active:bg-[#e4e7ec]"
+            >
+              0
+            </button>
+            <button
+              type="button"
+              onClick={() => press("next")}
+              className="h-[52px] rounded-xl bg-ink text-base font-semibold text-white transition active:scale-95"
+            >
+              {openNext ? "Next bin" : "Done"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

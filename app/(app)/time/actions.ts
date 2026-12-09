@@ -114,6 +114,28 @@ export async function toggleOpeningTask(form: FormData) {
   go("/");
 }
 
+/** Tick or untick an opening task without a page reload (the home screen updates on its own). */
+export async function setOpeningTask(input: { taskId: string; entryId: string; storeId: string; label: string; done: boolean }) {
+  const me = await requireProfile();
+  const { taskId, entryId, storeId, label, done } = input;
+  if (!UUID.test(taskId) || !UUID.test(entryId) || !UUID.test(storeId)) return { ok: false };
+  const supabase = await createClient();
+  if (!done) {
+    const { error } = await supabase.from("checklist_ticks").delete().eq("time_entry_id", entryId).eq("task_id", taskId);
+    return { ok: !error };
+  }
+  const { error } = await supabase.from("checklist_ticks").insert({
+    org_id: me.org_id,
+    store_id: storeId,
+    task_id: taskId,
+    kind: "opening",
+    label: label.slice(0, 200),
+    user_id: me.id,
+    time_entry_id: entryId,
+  });
+  return { ok: !error || error.code === "23505" };
+}
+
 /** Employee fixes their own shift: no reason, no approval. Original times are kept. */
 export async function fixMyTime(form: FormData) {
   await requireProfile();
