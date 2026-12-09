@@ -23,6 +23,20 @@ export type CloseRow = {
   started_by: string | null;
   submitted_by: string | null;
   submitted_at: string | null;
+  balanced: boolean | null;
+  lottery_over_short_cents: number | null;
+  cash_over_short_cents: number | null;
+  counted_scratch_cents: number | null;
+  result: StoredResult | null;
+};
+
+export type StoredResult = {
+  headline: string;
+  balanced: boolean;
+  checks: { key: string; label: string; status: "ok" | "flag" | "info"; detail: string }[];
+  recheck_bins: number[];
+  expected_drawer_cents: number;
+  counted_scratch_cents: number;
 };
 
 type PackLite = {
@@ -68,7 +82,7 @@ export type CloseBundle = {
 };
 
 const CLOSE_COLS =
-  "id, org_id, store_id, business_date, shift_started_at, status, current_step, pos_scratch_cents, pos_online_cents, pos_payouts_cents, pos_cash_sales_cents, begin_till_cents, terminal_online_cents, terminal_payouts_cents, counted_drawer_cents, change_safe, note, started_by, submitted_by, submitted_at";
+  "id, org_id, store_id, business_date, shift_started_at, status, current_step, pos_scratch_cents, pos_online_cents, pos_payouts_cents, pos_cash_sales_cents, begin_till_cents, terminal_online_cents, terminal_payouts_cents, counted_drawer_cents, change_safe, note, started_by, submitted_by, submitted_at, balanced, lottery_over_short_cents, cash_over_short_cents, counted_scratch_cents, result";
 
 export async function getCloseRow(id: string): Promise<CloseRow | null> {
   const supabase = await createClient();

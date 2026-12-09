@@ -2,8 +2,11 @@
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getCloseBundle, STEPS, type Step } from "@/lib/close-data";
+import { buildCloseInput, getBinHistory, getCloseBundle, STEPS, type Step } from "@/lib/close-data";
+import { computeClose } from "@/lib/close-math";
+import { getStore } from "@/lib/data";
 import { parseDollars } from "@/lib/money";
+import { hasRoleAtLeast } from "@/lib/roles";
 
 function str(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
@@ -55,7 +58,7 @@ function count(raw: string, label: string, errors: Errors): number | null {
 
 /** Save the current step to the server draft, then move back or forward. */
 export async function saveStep(form: FormData) {
-  await requireProfile();
+  const me = await requireProfile();
   const closeId = str(form, "close_id");
   const step = str(form, "step") as Step;
   const rawDir = str(form, "dir");
@@ -71,7 +74,8 @@ export async function saveStep(form: FormData) {
   const supabase = await createClient();
   const bundle = await getCloseBundle(closeId);
   if (!bundle) go("/", { error: "Close not found." });
-  if (bundle.close.status !== "draft") go(`/close/${closeId}/review`);
+  const editing = bundle.close.status === "submitted";
+  if (editing && !hasRoleAtLeast(me.role, "manager")) go(`/close/${closeId}/review`);
 
   const errors: Errors = [];
 
@@ -164,6 +168,52 @@ export async function saveStep(form: FormData) {
   if (activateBin && UUID.test(activateBin)) go(`/bins/${activateBin}/activate`, { close: closeId });
   if (stay) go(here, { msg: "Saved." });
 
+  if (editing) go(`/close/${closeId}/${target}`, { edit: "1" });
   await supabase.from("closes").update({ current_step: target, updated_at: new Date().toISOString() }).eq("id", closeId);
   go(`/close/${closeId}/${target}`);
+}
+
+/** Submit (or a manager's re-save). Idempotent: a double tap returns the same close. */
+export async function submitClose(form: FormData) {
+  await requireProfile();
+  const closeId = str(form, "close_id");
+  const note = str(form, "note");
+  const resave = str(form, "resave") === "1";
+  const review = `/close/${closeId}/review`;
+
+  const bundle = await getCloseBundle(closeId);
+  if (!bundle) go("/", { error: "Close not found." });
+  if (bundle.close.status === "submitted" && !resave) go(review);
+  const store = await getStore(bundle.close.store_id);
+  if (!store) go("/", { error: "Store not found." });
+
+  const history = await getBinHistory(store.id, closeId);
+  const result = computeClose(buildCloseInput(bundle, store.tolerance_cents, history));
+  const byNo = new Map(result.bins.map((b) => [b.binNo, b]));
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_close", {
+    p_close: closeId,
+    p_bins: bundle.bins.map((b) => ({
+      bin_id: b.bin_id,
+      sold: byNo.get(b.bin_no)?.sold ?? 0,
+      amount_cents: byNo.get(b.bin_no)?.amountCents ?? 0,
+    })),
+    p_result: {
+      counted_scratch_cents: result.countedScratchCents,
+      lottery_over_short_cents: result.lotteryOverShortCents,
+      cash_over_short_cents: result.cashOverShortCents,
+      expected_drawer_cents: result.expectedDrawerCents,
+      safe_drops_total_cents: result.safeDropsTotalCents,
+      balanced: result.balanced,
+      headline: result.headline,
+      recheck_bins: result.recheckBins,
+      checks: result.checks,
+    },
+    p_flags: result.flags.map((f) => ({ kind: f.kind, severity: f.severity, message: f.message, bin_no: f.binNo ?? "" })),
+    p_note: note || null,
+    p_resave: resave,
+  });
+  if (error) go(review, resave ? { edit: "1", error: error.message } : { error: error.message });
+  go(review, { msg: resave ? "Changes saved. Every change is in the change log." : "submitted" });
 }

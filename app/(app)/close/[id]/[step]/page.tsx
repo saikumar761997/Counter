@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
-import { getStore } from "@/lib/data";
+import { getStore, listManagedStoreIds } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
 import {
   buildCloseInput,
   getBinHistory,
@@ -18,7 +19,8 @@ import { MoneyField, WizardHeader, WizardNav } from "@/components/close/Wizard";
 import { BinsStep, type BinView } from "@/components/close/BinsStep";
 import { SafeDrops } from "@/components/close/CashStep";
 import { PhotosStep } from "@/components/close/PhotosStep";
-import { saveStep } from "../../actions";
+import { ResultView, SubmitButton } from "@/components/close/ResultView";
+import { saveStep, submitClose } from "../../actions";
 
 const DENOMS: [string, string][] = [
   ["1c", "1¢"],
@@ -35,20 +37,23 @@ export default async function CloseStepPage({
   searchParams,
 }: {
   params: Promise<{ id: string; step: string }>;
-  searchParams: Promise<{ msg?: string; error?: string }>;
+  searchParams: Promise<{ msg?: string; error?: string; edit?: string }>;
 }) {
   const me = await requireProfile();
   const { id, step: rawStep } = await params;
-  const { msg, error } = await searchParams;
+  const { msg, error, edit } = await searchParams;
   if (!STEPS.includes(rawStep as Step)) notFound();
   const step = rawStep as Step;
 
   const bundle = await getCloseBundle(id);
   if (!bundle) notFound();
   const { close } = bundle;
-  if (close.status === "submitted" && step !== "review") redirect(`/close/${id}/review`);
   const store = await getStore(close.store_id);
   if (!store) notFound();
+  const canManage =
+    hasRoleAtLeast(me.role, "manager") && (await listManagedStoreIds(me.id, me.role)).has(close.store_id);
+  const editing = close.status === "submitted" && canManage && edit === "1";
+  if (close.status === "submitted" && step !== "review" && !editing) redirect(`/close/${id}/review`);
 
   const body = (() => {
     switch (step) {
@@ -160,51 +165,108 @@ export default async function CloseStepPage({
   })();
 
   if (step === "review") {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
+    // Submitted and not being edited: show what was stored (the locked result).
+    if (close.status === "submitted" && !editing) {
+      const stored = close.result;
+      const { data: flagRows } = await (await createClient())
+        .from("flags")
+        .select("message")
+        .eq("close_id", close.id)
+        .neq("status", "superseded");
+      return (
+        <>
+          <Notice msg={msg === "submitted" ? undefined : msg} error={error} />
+          {close.balanced ? (
+            <div className="flex flex-col items-center gap-2 rounded-2xl border-4 border-ok p-6 text-center">
+              <span className="text-5xl">✓</span>
+              <p className="font-heading text-3xl font-bold text-ok">Clean shift ✓</p>
+              <p className="text-muted">
+                {store.name} · {close.submitted_at ? fmt.format(new Date(close.submitted_at)) : ""}
+              </p>
+              <p className="text-sm text-muted">Submitted and clocked out. Thank you!</p>
+            </div>
+          ) : (
+            <>
+              <p className="font-heading text-xl font-bold">
+                Submitted{close.submitted_at ? ` · ${fmt.format(new Date(close.submitted_at))}` : ""}
+              </p>
+              {stored && (
+                <ResultView
+                  headline={stored.headline}
+                  balanced={false}
+                  checks={stored.checks}
+                  flags={(flagRows ?? []).map((f) => f.message as string)}
+                />
+              )}
+              {close.note && <p className="rounded-xl bg-line/60 px-4 py-3">Note: {close.note}</p>}
+            </>
+          )}
+          {canManage && (
+            <Link href={`/close/${id}/pos?edit=1`} className="btn-secondary">
+              Edit numbers (manager)
+            </Link>
+          )}
+          <Link href="/" className="btn-primary">
+            Done
+          </Link>
+        </>
+      );
+    }
+
     const history = await getBinHistory(close.store_id, close.id);
     const result = computeClose(buildCloseInput(bundle, store.tolerance_cents, history));
     return (
       <>
         <WizardHeader step={step} storeName={store.name} />
+        {editing && <p className="rounded-xl bg-accent/10 px-4 py-3 font-medium text-accent">Editing a submitted close. Changes are logged.</p>}
         <Notice msg={msg} error={error} />
-        <div className={`rounded-2xl p-5 text-white ${result.balanced ? "bg-ok" : "bg-warn"}`}>
-          <p className="font-heading text-2xl leading-tight font-bold">{result.headline}</p>
-        </div>
-        <ul className="flex flex-col divide-y divide-line rounded-xl border-2 border-line">
-          {result.checks.map((c) => (
-            <li key={c.key} className="flex items-center gap-3 px-4 py-3">
-              <span
-                className={`flex size-8 shrink-0 items-center justify-center rounded-full font-bold text-white ${c.status === "ok" ? "bg-ok" : c.status === "flag" ? "bg-warn" : "bg-muted"}`}
-              >
-                {c.status === "ok" ? "✓" : c.status === "flag" ? "!" : "i"}
-              </span>
-              <span className="flex-1">
-                <span className="block font-semibold">{c.label}</span>
-                <span className="block text-sm text-muted">{c.detail}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        {result.flags.length > 0 && (
-          <ul className="flex flex-col gap-2">
-            {result.flags.map((f, i) => (
-              <li key={i} className="rounded-xl bg-warn/10 px-4 py-3 text-sm font-medium text-warn">
-                {f.message}
-              </li>
-            ))}
-          </ul>
-        )}
+        <ResultView
+          headline={result.headline}
+          balanced={result.balanced}
+          checks={result.checks}
+          flags={result.flags.map((f) => f.message)}
+        />
         <p className="text-sm text-muted">
           Counted scratch {formatCents(result.countedScratchCents)} · expected drawer{" "}
           {formatCents(result.expectedDrawerCents)}
         </p>
-        <div className="flex flex-col gap-3">
-          <Link href={`/close/${id}/bins`} className="btn-secondary">
-            Recount bins
-          </Link>
-          <button className="btn-primary" disabled>
-            Submit (next step)
-          </button>
-        </div>
+        <Link href={`/close/${id}/bins${editing ? "?edit=1" : ""}`} className="btn-secondary">
+          Recount bins
+        </Link>
+        <form action={submitClose} className="flex flex-col gap-3">
+          <input type="hidden" name="close_id" value={close.id} />
+          {editing ? (
+            <>
+              <input type="hidden" name="resave" value="1" />
+              <SubmitButton>Save changes</SubmitButton>
+            </>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1">
+                <span className="text-sm font-medium">
+                  {result.balanced ? "Note for the next shift (optional)" : "Note (required): what do you think happened?"}
+                </span>
+                <textarea
+                  name="note"
+                  required={!result.balanced}
+                  rows={3}
+                  defaultValue={close.note ?? ""}
+                  className="rounded-xl border-2 border-line p-3 text-lg outline-none focus:border-accent"
+                />
+              </label>
+              <SubmitButton>{result.balanced ? "Submit & clock out" : "Submit with note & clock out"}</SubmitButton>
+            </>
+          )}
+        </form>
       </>
     );
   }
@@ -216,6 +278,7 @@ export default async function CloseStepPage({
       {/* Enter key = save and stay (it must not trigger Back or an activation). */}
       <button name="dir" value="stay" className="sr-only" tabIndex={-1} aria-hidden formNoValidate />
       <WizardHeader step={step} storeName={store.name} />
+      {editing && <p className="rounded-xl bg-accent/10 px-4 py-3 font-medium text-accent">Editing a submitted close. Changes are logged.</p>}
       <Notice msg={msg} error={error} />
       {body}
       <WizardNav showBack={step !== "pos"} nextLabel={step === "photos" ? "See result" : "Next"} />
