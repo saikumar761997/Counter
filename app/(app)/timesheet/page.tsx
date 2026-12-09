@@ -25,6 +25,13 @@ type Entry = {
 
 const FIX_WINDOW_MS = 7 * 86_400_000;
 
+/** 6.5 -> "6h 30m" */
+function hm(h: number): string {
+  const m = Math.round(h * 60);
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
+
 function nowMs(): number {
   return Date.now();
 }
@@ -59,7 +66,15 @@ export default async function TimesheetPage({
     .lt("clock_in", end)
     .order("clock_in");
   if (!manager) q = q.eq("user_id", me.id);
-  const [stores, employees, entriesRes] = await Promise.all([listStores(), listEmployees(), q]);
+  const prevStart = weekStartIso(new Date(new Date(start).getTime() - 3 * 86_400_000));
+  const [stores, employees, entriesRes, prevRes] = await Promise.all([
+    listStores(),
+    listEmployees(),
+    q,
+    manager
+      ? Promise.resolve({ data: [] as Entry[] })
+      : supabase.from("time_entries").select("clock_in, clock_out").eq("user_id", me.id).gte("clock_in", prevStart).lt("clock_in", start),
+  ]);
   const entries = (entriesRes.data ?? []) as Entry[];
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const empName = new Map(employees.map((e) => [e.id, e.full_name]));
@@ -69,6 +84,16 @@ export default async function TimesheetPage({
   const byUser = new Map<string, Entry[]>();
   for (const e of entries) byUser.set(e.user_id, [...(byUser.get(e.user_id) ?? []), e]);
   if (!byUser.has(me.id) && !manager) byUser.set(me.id, []);
+  const prevTotal = ((prevRes.data ?? []) as Pick<Entry, "clock_in" | "clock_out">[]).reduce((sum, e) => sum + entryHours(e, now), 0);
+  const startDay = new Date(`${businessDate(start)}T12:00:00Z`).getTime();
+  const dayIdx = (iso: string) => Math.round((new Date(`${businessDate(iso)}T12:00:00Z`).getTime() - startDay) / 86_400_000);
+  const perDay = [0, 0, 0, 0, 0, 0, 0];
+  if (!manager) for (const e of byUser.get(me.id) ?? []) {
+    const i = dayIdx(e.clock_in);
+    if (i >= 0 && i < 7) perDay[i] += entryHours(e, now);
+  }
+  const maxDay = Math.max(8, ...perDay);
+  const todayIdx = isCurrent ? dayIdx(now.toISOString()) : -1;
   const people = [...byUser.keys()].sort((a, b) =>
     a === me.id ? -1 : b === me.id ? 1 : (empName.get(a) ?? "").localeCompare(empName.get(b) ?? ""),
   );
@@ -102,17 +127,17 @@ export default async function TimesheetPage({
           <span className="font-semibold">
             {formatDay(e.clock_in)} · {storeName.get(e.store_id) ?? "Store"}
           </span>
-          <span className="font-heading font-bold tabular-nums">{hours.toFixed(1)} h</span>
+          <span className="font-heading font-bold tabular-nums">{manager ? `${hours.toFixed(1)} h` : e.clock_out ? hm(hours) : <span className="pill bg-[#ecfdf3] text-ok">On shift</span>}</span>
         </div>
         <p className={`text-sm ${long ? "font-medium text-amber" : "text-muted"}`}>
-          {formatTime(e.clock_in)} – {e.clock_out ? formatTime(e.clock_out) : "still clocked in"}
+          {formatTime(e.clock_in)} – {e.clock_out ? formatTime(e.clock_out) : "now"}
           {long && " · over 12 h"}
         </p>
         <EditedNote e={e} />
         {canFix && (
           <details className="group mt-1">
             <summary className="btn-ghost -mx-3 inline-flex cursor-pointer list-none items-center gap-1 text-sm [&::-webkit-details-marker]:hidden">
-              <Pencil size={14} aria-hidden /> Fix time
+              <Pencil size={14} aria-hidden /> {e.clock_out ? "Fix time" : "Fix start time or clock out"}
             </summary>
             <form action={fixMyTime} className="mt-2 flex flex-col gap-3">
               <input type="hidden" name="entry_id" value={e.id} />
@@ -174,7 +199,7 @@ export default async function TimesheetPage({
   const AddMissed = (
     <details className="card group px-4 py-1">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 font-semibold text-accent [&::-webkit-details-marker]:hidden">
-        <Plus size={18} aria-hidden /> Add a shift I forgot to clock in for
+        <Plus size={18} aria-hidden /> Add a shift I forgot
       </summary>
       <form action={addMissedShift} className="flex flex-col gap-3 pb-4">
         <input type="hidden" name="back" value={self} />
@@ -211,7 +236,7 @@ export default async function TimesheetPage({
 
   return (
     <>
-      <h1 className="font-heading text-[28px] font-bold">{manager ? "Timesheets" : "My hours"}</h1>
+      <h1 className="font-heading text-[30px] leading-tight font-bold">{manager ? "Timesheets" : "My hours"}</h1>
       <Notice msg={msg} error={error} />
 
       <nav className="card flex items-center justify-between px-1 py-1">
@@ -228,7 +253,6 @@ export default async function TimesheetPage({
         )}
       </nav>
 
-      {!manager && <p className="-mt-2 text-sm text-muted">Forgot to clock in or out? Fix it here. No need to ask anyone.</p>}
 
       {people.length === 0 && <p className="text-muted">No shifts this week.</p>}
       {people.map((uid) => {
@@ -256,13 +280,41 @@ export default async function TimesheetPage({
             {body}
           </details>
         ) : (
-          <section key={uid} className="card px-4 py-2">
-            <p className="flex justify-between py-2 font-semibold">
-              <span>Total this week</span>
-              <span className="font-heading tabular-nums">{total.toFixed(1)} h</span>
-            </p>
-            {body}
-          </section>
+          <div key={uid} className="flex flex-col gap-4">
+            <section className="card p-5">
+              <p className="text-[11px] font-semibold tracking-wider text-faint uppercase">{isCurrent ? "This week" : "That week"}</p>
+              <p className="font-heading text-[44px] leading-tight font-bold tabular-nums">{hm(total)}</p>
+              <p className="text-[13px] font-medium text-muted">
+                {list.length} shift{list.length === 1 ? "" : "s"}
+                {isCurrent && prevTotal > 0 ? ` · last week ${hm(prevTotal)}` : ""}
+              </p>
+              <div className="mt-4 flex h-14 items-end gap-1.5" aria-hidden>
+                {perDay.map((h, i) => (
+                  <span
+                    key={i}
+                    className={`flex-1 rounded-md ${h > 0 ? (i === todayIdx ? "bg-[#c7d7fe]" : "bg-ink") : "bg-[#f2f4f7]"}`}
+                    style={{ height: `${h > 0 ? Math.max(14, (h / maxDay) * 100) : 8}%` }}
+                  />
+                ))}
+              </div>
+              <div className="mt-1.5 flex gap-1.5 text-center text-[11px] font-semibold text-faint" aria-hidden>
+                {DAYS.map((d, i) => (
+                  <span key={i} className={`flex-1 ${i === todayIdx ? "text-accent" : ""}`}>
+                    {d}
+                  </span>
+                ))}
+              </div>
+            </section>
+            <p className="-mb-1 px-1 text-sm font-medium text-muted">Tap Fix time on any shift. No need to ask anyone.</p>
+            <section className="card px-4 py-1">
+              <ul className="divide-y divide-[#f0f1f4]">
+                {[...list].reverse().map((e) => (
+                  <EntryRow key={e.id} e={e} mine={mine} />
+                ))}
+                {list.length === 0 && <li className="py-3 text-muted">No shifts this week.</li>}
+              </ul>
+            </section>
+          </div>
         );
       })}
 

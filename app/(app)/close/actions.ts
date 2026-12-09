@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { buildCloseInput, getBinHistory, getCloseBundle, STEPS, type Step } from "@/lib/close-data";
+import { buildCloseInput, getBinHistory, getCloseBundle, NAV_STEPS, STEPS, type Step } from "@/lib/close-data";
 import { computeClose } from "@/lib/close-math";
 import { getClosingChecklist } from "@/lib/checklist";
 import { checklistCheck } from "@/lib/checklist-check";
@@ -75,10 +75,11 @@ export async function saveStep(form: FormData) {
   const stay = rawDir === "stay";
   const dir = rawDir === "back" || activateBin ? "back" : "next";
   const strict = rawDir === "next";
-  const idx = STEPS.indexOf(step);
-  if (idx < 0) go("/");
+  if (!STEPS.includes(step)) go("/");
+  const idx = NAV_STEPS.indexOf(step === "photos" ? "checklist" : step);
   const here = `/close/${closeId}/${step}`;
-  const target = STEPS[Math.max(0, Math.min(STEPS.length - 1, idx + (dir === "next" ? 1 : -1)))];
+  const exit = rawDir === "exit";
+  const target = NAV_STEPS[Math.max(0, Math.min(NAV_STEPS.length - 1, idx + (dir === "next" ? 1 : -1)))];
 
   const supabase = await createClient();
   const bundle = await getCloseBundle(closeId);
@@ -212,6 +213,7 @@ export async function saveStep(form: FormData) {
 
   if (activateBin && UUID.test(activateBin)) go(`/bins/${activateBin}/activate`, { close: closeId });
   if (stay) go(here, { msg: "Saved." });
+  if (exit) go("/", { msg: "Close saved. Pick up where you left off any time." });
 
   if (editing) go(`/close/${closeId}/${target}`, { edit: "1" });
   await supabase.from("closes").update({ current_step: target, updated_at: new Date().toISOString() }).eq("id", closeId);
@@ -222,7 +224,8 @@ export async function saveStep(form: FormData) {
 export async function submitClose(form: FormData) {
   await requireProfile();
   const closeId = str(form, "close_id");
-  const note = str(form, "note");
+  // Unbalanced closes need a reason: a tapped chip, a typed note, or both.
+  const note = [str(form, "reason"), str(form, "note")].filter(Boolean).join(" · ");
   const resave = str(form, "resave") === "1";
   const review = `/close/${closeId}/review`;
 
@@ -243,6 +246,7 @@ export async function submitClose(form: FormData) {
   const clCheck = checklistCheck(checklist.tasks, checklist.done);
   if (clCheck) result.checks.push(clCheck);
   const byNo = new Map(result.bins.map((b) => [b.binNo, b]));
+  if (!result.balanced && !note && !resave) go(review, { error: "Tap a reason (or write a quick note) first, then submit." });
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_close", {

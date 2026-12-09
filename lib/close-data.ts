@@ -10,6 +10,7 @@ export type CloseRow = {
   shift_started_at: string;
   status: "draft" | "submitted";
   current_step: string;
+  updated_at: string;
   pos_scratch_cents: number | null;
   pos_online_cents: number | null;
   pos_payouts_cents: number | null;
@@ -83,7 +84,7 @@ export type CloseBundle = {
 };
 
 const CLOSE_COLS =
-  "id, org_id, store_id, business_date, shift_started_at, status, current_step, pos_scratch_cents, pos_online_cents, pos_payouts_cents, pos_cash_sales_cents, begin_till_cents, terminal_online_cents, terminal_payouts_cents, counted_drawer_cents, change_safe, change_safe_counts, note, started_by, submitted_by, submitted_at, balanced, lottery_over_short_cents, cash_over_short_cents, counted_scratch_cents, result";
+  "id, org_id, store_id, business_date, shift_started_at, status, current_step, pos_scratch_cents, pos_online_cents, pos_payouts_cents, pos_cash_sales_cents, begin_till_cents, terminal_online_cents, terminal_payouts_cents, counted_drawer_cents, change_safe, change_safe_counts, note, started_by, submitted_by, submitted_at, balanced, lottery_over_short_cents, cash_over_short_cents, counted_scratch_cents, result, updated_at";
 
 export async function getCloseRow(id: string): Promise<CloseRow | null> {
   const supabase = await createClient();
@@ -253,12 +254,23 @@ export function buildCloseInput(
 
 export const STEPS = ["pos", "bins", "cash", "cartons", "checklist", "photos", "review"] as const;
 export type Step = (typeof STEPS)[number];
+/** Steps the wizard walks through. Photos live on the checklist page now; /photos redirects there. */
+export const NAV_STEPS: Step[] = ["pos", "bins", "cash", "cartons", "checklist", "review"];
+export const NEXT_LABEL: Record<Step, string> = {
+  pos: "Till report",
+  bins: "Bins",
+  cash: "Cash",
+  cartons: "Cartons",
+  checklist: "Checklist",
+  photos: "Checklist",
+  review: "See result",
+};
 export const STEP_LABEL: Record<Step, string> = {
   pos: "Till report",
   bins: "Lottery bins",
   cash: "Cash",
   cartons: "Cartons",
-  checklist: "Closing checklist",
-  photos: "Photos",
+  checklist: "Checklist & photos",
+  photos: "Checklist & photos",
   review: "Result",
 };
