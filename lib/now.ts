@@ -94,7 +94,35 @@ export type NeedItem =
   | { kind: "tasks"; key: string; tone: Tone; storeId: string; title: string; detail: string }
   | { kind: "long"; key: string; tone: Tone; storeId: string; title: string; detail: string; entryId: string; person: string; clockIn: string; suggestedOut: string }
   | { kind: "stock"; key: string; tone: Tone; storeId: string; title: string; detail: string }
-  | { kind: "edit"; key: string; tone: Tone; storeId: string; title: string; detail: string; entryId: string };
+  | { kind: "edit"; key: string; tone: Tone; storeId: string; title: string; detail: string; entryId: string }
+  | { kind: "open"; key: string; tone: Tone; storeId: string; title: string; detail: string };
+
+/** Minutes since midnight in New York. */
+export function nyMinutes(now: Date): number {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(now)
+    .split(":")
+    .map(Number);
+  return h * 60 + m;
+}
+
+/**
+ * A store with the notice on hasn't opened: it's past opening + the owner's delay (and within
+ * 8 hours of opening), and nobody at that store has clocked in since an hour before opening.
+ */
+export function notOpened(
+  now: Date,
+  store: { opens_at: string | null; open_alert_minutes: number | null },
+  clockIns: string[],
+): boolean {
+  if (!store.opens_at || !store.open_alert_minutes) return false;
+  const [h, m] = store.opens_at.split(":").map(Number);
+  const open = h * 60 + m;
+  const nowMin = nyMinutes(now);
+  if (nowMin < open + store.open_alert_minutes || nowMin > open + 8 * 60) return false;
+  const since = now.getTime() - (nowMin - open + 60) * 60_000;
+  return !clockIns.some((c) => new Date(c).getTime() >= since);
+}
 
 export type NeedClose = {
   id: string;
@@ -134,6 +162,7 @@ export function buildNeeds(input: {
   lowCartons: { store_id: string; name: string; remaining: number }[];
   emptyBins: { store_id: string; bin_no: number }[];
   edits: EditedEntry[];
+  notOpenedStores?: { store_id: string; opens_at: string }[];
   formatTime: (iso: string) => string;
   formatDay: (iso: string) => string;
   money: (cents: number) => string;
@@ -253,6 +282,19 @@ export function buildNeeds(input: {
       title: `${e.added_by_employee ? "Shift added" : "Time edited"} · ${name(e.store_id)}`,
       detail,
       entryId: e.id,
+    });
+  }
+
+  for (const o of input.notOpenedStores ?? []) {
+    const [h, m] = o.opens_at.split(":").map(Number);
+    const label = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+    items.push({
+      kind: "open",
+      key: `open-${o.store_id}`,
+      tone: "amber",
+      storeId: o.store_id,
+      title: `${name(o.store_id)} hasn't opened yet`,
+      detail: `Opens ${label} · nobody clocked in`,
     });
   }
 
