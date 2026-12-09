@@ -26,7 +26,7 @@ begin
      where bn.id = p.bin_id and p.store_id = derry and p.status = 'active' and last_map ? bn.bin_no::text;
 
     for k in 1..10 loop
-      d := date '2026-11-28' + k;                      -- Nov 29 .. Dec 8
+      d := date '2026-11-27' + k;                      -- Nov 28 .. Dec 7 (all before "today")
       v_sub := (d::text || ' 23:15')::timestamp at time zone 'America/New_York';
       v_prev := coalesce(v_prev, (d::text || ' 15:00')::timestamp at time zone 'America/New_York');
       v_who := case when k % 2 = 0 then casey else lee end;

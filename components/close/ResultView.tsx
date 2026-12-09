@@ -48,10 +48,10 @@ export function ResultView({
 }
 
 /** Disables itself while submitting so a double tap sends one request (the server is idempotent too). */
-export function SubmitButton({ children }: { children: React.ReactNode }) {
+export function SubmitButton({ children, disabled = false }: { children: React.ReactNode; disabled?: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button className="btn-primary w-full" disabled={pending}>
+    <button className="btn-primary w-full" disabled={pending || disabled}>
       {pending ? "Submitting…" : children}
     </button>
   );

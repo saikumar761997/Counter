@@ -14,6 +14,7 @@ import {
 import { computeClose } from "@/lib/close-math";
 import { getClosingChecklist } from "@/lib/checklist";
 import { checklistCheck } from "@/lib/checklist-check";
+import { missingParts } from "@/lib/close-readiness";
 import { formatCents } from "@/lib/money";
 import { hasRoleAtLeast } from "@/lib/roles";
 import { Notice } from "@/components/ui/Notice";
@@ -255,21 +256,39 @@ export default async function CloseStepPage({
     const result = computeClose(buildCloseInput(bundle, store.tolerance_cents, history));
     const clCheck = checklist ? checklistCheck(checklist.tasks, checklist.done) : null;
     if (clCheck) result.checks.push(clCheck);
+    const missing = missingParts(close, bundle.cartons);
+    const editQ = editing ? "?edit=1" : "";
     return (
       <>
         <WizardHeader step={step} storeName={store.name} />
         {editing && <p className="rounded-xl bg-accent/10 px-4 py-3 font-medium text-accent">Editing a submitted close. Changes are logged.</p>}
         <Notice msg={msg} error={error} />
-        <ResultView
-          headline={result.headline}
-          balanced={result.balanced}
-          checks={result.checks}
-          flags={result.flags.map((f) => f.message)}
-        />
-        <p className="text-sm text-muted">
-          Counted scratch {formatCents(result.countedScratchCents)} · expected drawer{" "}
-          {formatCents(result.expectedDrawerCents)}
-        </p>
+        {missing.length > 0 ? (
+          <div className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-line/40 p-5">
+            <p className="font-heading text-2xl font-bold text-muted">Not finished</p>
+            <p>Fill in: {missing.map((m) => m.label).join(", ")}</p>
+            <div className="flex flex-col gap-2">
+              {missing.map((m) => (
+                <Link key={m.step} href={`/close/${id}/${m.step}${editQ}`} className="btn-secondary">
+                  Go to {m.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <>
+            <ResultView
+              headline={result.headline}
+              balanced={result.balanced}
+              checks={result.checks}
+              flags={result.flags.map((f) => f.message)}
+            />
+            <p className="text-sm text-muted">
+              Counted scratch {formatCents(result.countedScratchCents)} · expected drawer{" "}
+              {formatCents(result.expectedDrawerCents)}
+            </p>
+          </>
+        )}
         <Link href={`/close/${id}/bins${editing ? "?edit=1" : ""}`} className="btn-secondary">
           Recount bins
         </Link>
@@ -278,7 +297,7 @@ export default async function CloseStepPage({
           {editing ? (
             <>
               <input type="hidden" name="resave" value="1" />
-              <SubmitButton>Save changes</SubmitButton>
+              <SubmitButton disabled={missing.length > 0}>Save changes</SubmitButton>
             </>
           ) : (
             <>
@@ -294,7 +313,9 @@ export default async function CloseStepPage({
                   className="rounded-xl border-2 border-line p-3 text-lg outline-none focus:border-accent"
                 />
               </label>
-              <SubmitButton>{result.balanced ? "Submit & clock out" : "Submit with note & clock out"}</SubmitButton>
+              <SubmitButton disabled={missing.length > 0}>
+                {missing.length > 0 ? "Finish the close to submit" : result.balanced ? "Submit & clock out" : "Submit with note & clock out"}
+              </SubmitButton>
             </>
           )}
         </form>

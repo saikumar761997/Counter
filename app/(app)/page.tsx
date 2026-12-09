@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { listAccess, listActiveCovers, listStores } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -19,6 +20,11 @@ export default async function HomePage({
 }) {
   const me = await requireProfile();
   const { reason, msg, error } = await searchParams;
+  // Owners and managers start on Tonight; their own clock-in lives there.
+  if (hasRoleAtLeast(me.role, "manager")) {
+    const qs = new URLSearchParams(Object.entries({ msg, error }).filter(([, v]) => v) as [string, string][]).toString();
+    redirect(`/tonight${qs ? `?${qs}` : ""}`);
+  }
   const supabase = await createClient();
   const [stores, access, covers, openEntry, drafts] = await Promise.all([
     listStores(),
@@ -30,7 +36,6 @@ export default async function HomePage({
   const active = stores.filter((s) => s.active);
   const allowed = new Set(access.filter((a) => a.kind === "allowed").map((a) => a.store_id));
   const managed = new Set(access.filter((a) => a.kind === "manages").map((a) => a.store_id));
-  const covering = new Set(covers.map((c) => c.store_id));
   const draftByStore = new Map((drafts.data ?? []).map((d) => [d.store_id as string, d]));
   const entry = openEntry.data as { id: string; store_id: string; clock_in: string } | null;
   const clockedStore = entry ? active.find((s) => s.id === entry.store_id) : undefined;
@@ -76,10 +81,10 @@ export default async function HomePage({
 
   function tag(id: string): string {
     if (id === me.home_store_id) return "Home";
-    if (covering.has(id)) return "Cover today";
-    if (managed.has(id)) return "Manage";
-    if (allowed.has(id)) return "Allowed";
-    return "Owner";
+    const cover = covers.find((c) => c.store_id === id);
+    if (cover) return `Covering until ${formatTime(cover.expires_at)}`;
+    if (managed.has(id) || allowed.has(id)) return "Can work here";
+    return "Can work here";
   }
   const otherDrafts = active.filter((s) => draftByStore.has(s.id) && s.id !== entry?.store_id);
 
@@ -211,20 +216,9 @@ export default async function HomePage({
         ))}
       </section>
 
-      <div className="flex flex-col gap-3">
-        <Link href="/timesheet" className="btn-secondary">
-          {hasRoleAtLeast(me.role, "manager") ? "Timesheets" : "My hours"}
-        </Link>
-        {me.role === "shift_lead" && (
-          <Link href="/bins" className="btn-secondary">Scratch bins (activate packs)</Link>
-        )}
-        {hasRoleAtLeast(me.role, "manager") && (
-          <>
-            <Link href="/tonight" className="btn-secondary">Tonight</Link>
-            <Link href="/settings" className="btn-secondary">Settings</Link>
-          </>
-        )}
-      </div>
+      {me.role === "shift_lead" && (
+        <Link href="/bins" className="btn-ghost -ml-3 self-start">Scratch bins (activate packs)</Link>
+      )}
     </>
   );
 }

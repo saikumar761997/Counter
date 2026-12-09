@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatCents } from "@/lib/money";
 import { Notice } from "@/components/ui/Notice";
 import type { StoredResult } from "@/lib/close-data";
+import { StoreLocation } from "@/components/StoreLocation";
 
 async function resolveFlag(form: FormData) {
   "use server";
@@ -108,6 +109,9 @@ export default async function StoreDetailPage({
         <span className="block text-base font-normal text-muted">Tolerance ±{formatCents(store.tolerance_cents)}</span>
       </h1>
       <Notice msg={msg} error={error} />
+      {canManage && (
+        <StoreLocation storeId={store.id} hasLocation={store.lat != null && store.lng != null} radius={store.geofence_m} back={`/stores/${store.id}`} />
+      )}
 
       {closes.length === 0 && <p className="text-muted">No closes yet.</p>}
       {closes.map((c) => {

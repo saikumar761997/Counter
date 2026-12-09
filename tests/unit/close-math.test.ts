@@ -226,6 +226,13 @@ describe("computeClose", () => {
     expect(r.flags).toEqual([]);
   });
 
+  it("an uncounted carton brand says 'Not counted', never a green check", () => {
+    const r = computeClose(minimal({ cartons: [{ brand: "Camel", previousCount: 1, remaining: null, sold: null }] }));
+    const c = r.checks.find((x) => x.key === "cartons")!;
+    expect(c.status).toBe("flag");
+    expect(c.detail).toBe("Not counted: Camel");
+  });
+
   it("with no flagged bins, recheck names the 2 biggest sellers", () => {
     const r = computeClose(
       minimal({

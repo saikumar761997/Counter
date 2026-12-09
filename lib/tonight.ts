@@ -34,6 +34,8 @@ export type StoreCardData = {
   openFlags: number;
   hoursThisWeek: number;
   draftOpen: boolean;
+  /** The open close, if someone is closing right now. */
+  draft?: { by: string; startedAt: string; step: string } | null;
 };
 
 export function sortCards(cards: StoreCardData[]): StoreCardData[] {

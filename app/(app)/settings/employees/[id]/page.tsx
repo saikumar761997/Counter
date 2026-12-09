@@ -12,7 +12,7 @@ import {
 import { ROLE_LABEL } from "@/lib/roles";
 import { Notice, type SP } from "@/components/ui/Notice";
 import { endCover, grantCover, setEmployeeActive, updateEmployee } from "../../actions";
-import { HomeStoreSelect, RoleSelect, StoreChecks } from "../fields";
+import { AccessFields } from "../AccessFields";
 import { ResetPin } from "./ResetPin";
 
 const timeFmt = new Intl.DateTimeFormat("en-US", {
@@ -71,12 +71,14 @@ export default async function EmployeePage({
               <span className="text-sm font-medium">Full name</span>
               <input name="full_name" defaultValue={emp.full_name} className="field" />
             </label>
-            <RoleSelect value={emp.role} allowAll={me.role === "owner"} />
-            <HomeStoreSelect stores={stores} value={emp.home_store_id} />
-            <StoreChecks name="allowed" label="Also allowed to work at" stores={stores} checked={allowed} />
-            {me.role === "owner" && (
-              <StoreChecks name="manages" label="Manages (only if role is Manager)" stores={stores} checked={manages} />
-            )}
+            <AccessFields
+              stores={stores}
+              role={emp.role}
+              home={emp.home_store_id}
+              allowed={[...allowed]}
+              manages={[...manages]}
+              isOwner={me.role === "owner"}
+            />
             <button className="btn-primary">Save</button>
           </form>
 
@@ -110,9 +112,11 @@ export default async function EmployeePage({
             </form>
           </section>
 
-          <ResetPin id={emp.id} />
-
-          <form action={setEmployeeActive}>
+          <section className="flex flex-col gap-3 rounded-xl border-2 border-line p-4">
+            <h2 className="font-heading text-lg font-bold">Account</h2>
+            <p className="text-sm text-muted">Sign-in: {login}</p>
+            <ResetPin id={emp.id} />
+            <form action={setEmployeeActive}>
             <input type="hidden" name="id" value={emp.id} />
             <input type="hidden" name="active" value={emp.active ? "false" : "true"} />
             <button
@@ -120,7 +124,9 @@ export default async function EmployeePage({
             >
               {emp.active ? "Deactivate now" : "Reactivate"}
             </button>
-          </form>
+            </form>
+            {emp.active && <p className="text-sm text-muted">Deactivating signs them out everywhere right away.</p>}
+          </section>
         </>
       )}
     </>

@@ -369,13 +369,16 @@ export function computeClose(input: CloseInput): CloseResult {
       });
     }
   }
+  const uncounted = input.cartons.filter((c) => c.remaining === null).map((c) => c.brand);
   checks.push({
     key: "cartons",
     label: "Cartons",
-    status: cartonFlags.length ? "flag" : "ok",
-    detail: cartonFlags.length
-      ? `Check ${cartonFlags.join(", ")}`
-      : input.cartons.map((c) => `${c.brand} ${c.remaining ?? "—"}`).join(", ") || "None tracked",
+    status: cartonFlags.length || uncounted.length ? "flag" : input.cartons.length ? "ok" : "info",
+    detail: uncounted.length
+      ? `Not counted: ${uncounted.join(", ")}`
+      : cartonFlags.length
+        ? `Check ${cartonFlags.join(", ")}`
+        : input.cartons.map((c) => `${c.brand} ${c.remaining}`).join(", ") || "None tracked",
   });
 
   // Headline -----------------------------------------------------------------

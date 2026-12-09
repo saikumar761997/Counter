@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { STEP_LABEL, type Step } from "@/lib/close-data";
 
 const BAR: Step[] = ["pos", "bins", "cash", "cartons"];
@@ -7,10 +8,13 @@ export function WizardHeader({ step, storeName }: { step: Step; storeName: strin
   const n = at >= 0 ? at + 1 : null;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted">
-        Closing {storeName}
-        {n ? ` · Step ${n} of 4` : ""}
-      </p>
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted">
+          Closing {storeName}
+          {n ? ` · Step ${n} of 4` : ""}
+        </p>
+        <Link href="/" className="btn-ghost -mr-3 text-sm">Exit</Link>
+      </div>
       <div className="flex gap-1" aria-hidden>
         {BAR.map((s, i) => (
           <span

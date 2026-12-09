@@ -6,6 +6,7 @@ import { buildCloseInput, getBinHistory, getCloseBundle, STEPS, type Step } from
 import { computeClose } from "@/lib/close-math";
 import { getClosingChecklist } from "@/lib/checklist";
 import { checklistCheck } from "@/lib/checklist-check";
+import { missingParts } from "@/lib/close-readiness";
 import { getStore } from "@/lib/data";
 import { parseDollars } from "@/lib/money";
 import { hasRoleAtLeast } from "@/lib/roles";
@@ -214,6 +215,11 @@ export async function submitClose(form: FormData) {
   if (bundle.close.status === "submitted" && !resave) go(review);
   const store = await getStore(bundle.close.store_id);
   if (!store) go("/", { error: "Store not found." });
+  const missing = missingParts(bundle.close, bundle.cartons);
+  if (missing.length) {
+    const err = { error: `Not finished. Fill in: ${missing.map((m) => m.label).join(", ")}.` };
+    go(review, resave ? { edit: "1", ...err } : err);
+  }
 
   const history = await getBinHistory(store.id, closeId);
   const result = computeClose(buildCloseInput(bundle, store.tolerance_cents, history));

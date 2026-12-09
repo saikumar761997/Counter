@@ -59,6 +59,24 @@ export async function saveStore(form: FormData) {
   back("/settings/stores", { msg: `Saved ${name}.` });
 }
 
+/** One-tap location from the store page. Empty lat/lng = keep the location, change only the radius. */
+export async function setStoreLocation(form: FormData) {
+  await requireProfile("manager");
+  const id = str(form, "id");
+  const to = str(form, "back").startsWith("/") ? str(form, "back") : `/stores/${id}`;
+  const radius = num(form, "geofence_m");
+  const lat = num(form, "lat");
+  const lng = num(form, "lng");
+  if (radius === null || radius < 50 || radius > 2000) back(to, { error: "Pick a radius between 50 and 2000 m." });
+  if ((lat !== null && Math.abs(lat) > 90) || (lng !== null && Math.abs(lng) > 180)) back(to, { error: "That location looks wrong. Try again." });
+  const patch: Record<string, number> = { geofence_m: radius };
+  if (lat !== null && lng !== null) Object.assign(patch, { lat, lng });
+  const { error } = await (await createClient()).from("stores").update(patch).eq("id", id);
+  if (error) back(to, { error: "Couldn't save the location." });
+  revalidatePath(to);
+  back(to, { msg: lat !== null ? "Store location saved." : "Radius saved." });
+}
+
 // ---------------------------------------------------------------- Employees
 
 export type InviteState = { error: string | null; created?: { id: string; name: string; login: string; pin: string } };
@@ -146,7 +164,7 @@ export async function updateEmployee(form: FormData) {
   if (error) back(path, { error: error.message });
 
   // Allowed stores: only touch stores the caller manages.
-  const wantAllowed = new Set(form.getAll("allowed").map(String));
+  const wantAllowed = new Set(form.getAll("allowed").map(String).filter((s) => s !== home)); // home is implied
   const { data: current } = await supabase
     .from("store_access")
     .select("store_id, kind")
