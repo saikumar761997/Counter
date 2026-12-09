@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { listManagedStoreIds, listStores } from "@/lib/data";
 import { hasRoleAtLeast } from "@/lib/roles";
@@ -9,13 +10,13 @@ export default async function StoresPage() {
   const stores = (await listStores()).filter((s) => managed.has(s.id));
   return (
     <>
-      <h1 className="font-heading text-2xl font-bold">Stores</h1>
+      <h1 className="font-heading text-[28px] font-bold">Stores</h1>
       <ul className="flex flex-col gap-2">
         {stores.map((s) => (
           <li key={s.id}>
             <Link
               href={`/stores/${s.id}`}
-              className={`flex min-h-14 select-none items-center justify-between rounded-xl border-2 border-line px-4 active:bg-line/40 ${s.active ? "" : "opacity-50"}`}
+              className={`flex min-h-14 select-none items-center justify-between card px-4 active:bg-canvas ${s.active ? "" : "opacity-50"}`}
             >
               <span>
                 <span className="font-semibold">
@@ -24,7 +25,7 @@ export default async function StoresPage() {
                 </span>
                 <span className="block text-sm text-muted">{s.lat == null ? "No location set" : `Clock-in radius ${s.geofence_m} m`}</span>
               </span>
-              <span className="text-accent">→</span>
+              <ChevronRight size={18} className="text-faint" aria-hidden />
             </Link>
           </li>
         ))}

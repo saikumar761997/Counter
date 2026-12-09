@@ -51,13 +51,13 @@ export default async function CartonsPage({
 
   return (
     <>
-      <Link href="/settings" className="text-sm text-accent">← Settings</Link>
-      <h1 className="font-heading text-2xl font-bold">Carton brands · {store.name}</h1>
+      <Link href="/settings" className="text-sm font-semibold text-muted">← Settings</Link>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">Carton brands · {store.name}</h1>
       <StorePicker stores={stores} current={store.id} basePath="/settings/cartons" />
       <Notice msg={msg} error={error} />
       <ul className="flex flex-col gap-2">
         {brands.map((b) => (
-          <li key={b.id} className={`flex min-h-12 items-center justify-between rounded-xl border-2 border-line px-4 ${b.active ? "" : "opacity-50"}`}>
+          <li key={b.id} className={`flex min-h-12 items-center justify-between card px-4 ${b.active ? "" : "opacity-50"}`}>
             <span className="font-semibold">{b.name}</span>
             <form action={toggleBrand}>
               <input type="hidden" name="id" value={b.id} />

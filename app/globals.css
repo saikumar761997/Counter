@@ -1,34 +1,56 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #15171c;
-  --color-accent: #1f4fd6;
-  --color-warn: #c2560a;
-  --color-ok: #0b7a3e;
-  --color-muted: #5b606b;
-  --color-line: #e3e5ea;
+  --color-ink: #0e1116;
+  --color-accent: #3538cd;
+  --color-warn: #c4320a;
+  --color-amber: #dc6803;
+  --color-ok: #067647;
+  --color-muted: #667085;
+  --color-faint: #98a2b3;
+  --color-line: #eaecf0;
+  --color-canvas: #f5f6f8;
   --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-heading: var(--font-grotesk), var(--font-inter), sans-serif;
+  --font-heading: var(--font-inter), system-ui, sans-serif;
 }
 
+html {
+  background: var(--color-canvas);
+}
 body {
-  background: #ffffff;
+  background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-heading {
+  letter-spacing: -0.02em;
 }
 
 @layer components {
+  .card {
+    @apply rounded-2xl bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_1px_3px_rgba(16,24,40,0.04)];
+  }
   .field {
-    @apply min-h-14 rounded-xl border-2 border-line px-4 text-xl outline-none focus:border-accent;
+    @apply min-h-14 rounded-xl border border-[#d0d5dd] bg-white px-4 text-xl shadow-[0_1px_2px_rgba(16,24,40,0.05)] outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15;
   }
   .btn-primary {
-    @apply flex min-h-14 items-center justify-center rounded-xl bg-accent px-5 text-lg font-semibold text-white disabled:opacity-50;
+    @apply flex min-h-14 items-center justify-center gap-2 rounded-xl bg-ink px-5 text-lg font-semibold text-white shadow-[0_1px_2px_rgba(16,24,40,0.1)] transition active:scale-[0.98] disabled:opacity-50;
   }
   .btn-secondary {
-    @apply flex min-h-12 items-center justify-center rounded-xl border-2 border-accent px-5 font-semibold text-accent;
+    @apply flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-5 font-semibold text-ink shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition active:scale-[0.98];
   }
   .btn-ghost {
-    @apply min-h-11 rounded-lg px-3 font-medium text-accent;
+    @apply min-h-11 rounded-lg px-3 font-semibold text-accent transition active:bg-black/5;
+  }
+  .pill {
+    @apply inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+  .section-title {
+    @apply font-heading text-[17px] font-bold;
   }
 }

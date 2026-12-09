@@ -10,8 +10,8 @@ export default async function NewEmployeePage() {
 
   return (
     <>
-      <Link href="/settings/employees" className="text-sm text-accent">← Employees</Link>
-      <h1 className="font-heading text-2xl font-bold">Add employee</h1>
+      <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">Add employee</h1>
       {stores.length === 0 ? (
         <p className="text-muted">Add a store first.</p>
       ) : (

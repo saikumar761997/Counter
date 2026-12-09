@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Boxes, CircleCheck, Clock, Ellipsis, House, Store, Users, type LucideIcon } from "lucide-react";
 
-export type Tab = { href: string; label: string; icon: string; match: string[] };
+const ICONS: Record<string, LucideIcon> = { home: House, close: CircleCheck, hours: Clock, stores: Store, stock: Boxes, people: Users, more: Ellipsis };
+export type Tab = { href: string; label: string; icon: keyof typeof ICONS | string; match: string[] };
 
 export function TabBar({ tabs }: { tabs: Tab[] }) {
   const path = usePathname();
@@ -12,23 +14,23 @@ export function TabBar({ tabs }: { tabs: Tab[] }) {
   const score = (t: Tab) =>
     Math.max(-1, ...t.match.map((m) => (m === "/" ? (path === "/" ? 1 : -1) : path === m || path.startsWith(`${m}/`) ? m.length : -1)));
   const best = tabs.reduce<{ href: string; s: number }>((b, t) => (score(t) > b.s ? { href: t.href, s: score(t) } : b), { href: "", s: -1 });
-  const active = (t: Tab) => t.href === best.href;
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
       aria-label="Main"
     >
       <ul className="mx-auto flex max-w-md">
         {tabs.map((t) => {
-          const on = active(t);
+          const on = t.href === best.href;
+          const Icon = ICONS[t.icon] ?? House;
           return (
             <li key={t.href} className="flex-1">
               <Link
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-14 select-none flex-col items-center justify-center gap-0.5 text-xs font-semibold ${on ? "text-accent" : "text-muted"}`}
+                className={`flex min-h-14 select-none flex-col items-center justify-center gap-1 pt-1 text-[11px] font-semibold transition-colors ${on ? "text-ink" : "text-faint"}`}
               >
-                <span aria-hidden className="text-xl leading-none">{t.icon}</span>
+                <Icon aria-hidden size={23} strokeWidth={on ? 2.2 : 1.9} />
                 {t.label}
               </Link>
             </li>

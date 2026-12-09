@@ -70,11 +70,11 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
     const list = tasks.filter((t) => t.kind === kind);
     return (
       <section className="flex flex-col gap-2">
-        <h2 className="font-heading text-lg font-bold">{title}</h2>
+        <h2 className="section-title">{title}</h2>
         <p className="text-sm text-muted">{hint}</p>
         <ul className="flex flex-col gap-2">
           {list.map((t) => (
-            <li key={t.id} className="flex min-h-12 items-center justify-between gap-2 rounded-xl border-2 border-line px-4 py-2">
+            <li key={t.id} className="flex min-h-12 items-center justify-between gap-2 card px-4 py-2">
               <span>
                 <span className="font-semibold">{t.label}</span>
                 <span className="block text-sm text-muted">{t.store_id ? storeName.get(t.store_id) : "All stores"}</span>
@@ -110,8 +110,8 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <Link href="/settings" className="text-sm text-accent">← Settings</Link>
-      <h1 className="font-heading text-2xl font-bold">Checklists</h1>
+      <Link href="/settings" className="text-sm font-semibold text-muted">← Settings</Link>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">Checklists</h1>
       <Notice msg={msg} error={error} />
       {!owner && <p className="text-sm text-muted">Only the owner can change checklists.</p>}
       {section("opening", "Opening", "Shown on Home after clocking in.")}

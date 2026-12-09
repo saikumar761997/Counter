@@ -21,8 +21,8 @@ export default async function StoreEditPage({
 
   return (
     <>
-      <Link href="/settings/stores" className="text-sm text-accent">← Stores</Link>
-      <h1 className="font-heading text-2xl font-bold">{store.name}</h1>
+      <Link href="/settings/stores" className="text-sm font-semibold text-muted">← Stores</Link>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">{store.name}</h1>
       <Notice msg={msg} error={error} />
       <StoreForm store={store} />
     </>

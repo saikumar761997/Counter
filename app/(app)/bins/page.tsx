@@ -24,13 +24,13 @@ export default async function BinsPage({
 
   return (
     <>
-      <h1 className="font-heading text-2xl font-bold">Scratch bins · {store.name}</h1>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">Scratch bins · {store.name}</h1>
       <StorePicker stores={stores} current={store.id} basePath="/bins" />
       <Notice msg={msg} error={error} />
 
       <ul className="flex flex-col gap-2">
         {bins.map((b) => (
-          <li key={b.id} className={`rounded-xl border-2 border-line p-3 ${b.active ? "" : "opacity-50"}`}>
+          <li key={b.id} className={`card p-3 ${b.active ? "" : "opacity-50"}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="flex size-11 items-center justify-center rounded-lg bg-ink font-heading text-lg font-bold text-white">
@@ -52,7 +52,7 @@ export default async function BinsPage({
                 </div>
               </div>
               {b.active && (
-                <Link href={`/bins/${b.id}/activate`} className="btn-ghost shrink-0 border-2 border-accent">
+                <Link href={`/bins/${b.id}/activate`} className="btn-secondary min-h-11 shrink-0 px-3">
                   New pack
                 </Link>
               )}
@@ -78,7 +78,7 @@ export default async function BinsPage({
       </ul>
 
       {canManage && (
-        <form action={addBins} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
+        <form action={addBins} className="flex flex-col gap-2 card p-4">
           <input type="hidden" name="store_id" value={store.id} />
           <span className="font-semibold">Add bins</span>
           <div className="flex items-center gap-2">

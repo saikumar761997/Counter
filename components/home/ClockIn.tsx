@@ -69,7 +69,7 @@ export function ClockIn({ stores, homeStoreId }: { stores: S[]; homeStoreId: str
           {stores.map((s) => (
             <label
               key={s.id}
-              className={`flex min-h-12 items-center gap-3 rounded-xl border-2 px-4 font-semibold ${
+              className={`flex min-h-12 items-center gap-3 rounded-2xl border bg-white px-4 font-semibold ${
                 s.id === storeId ? "border-accent" : "border-line"
               }`}
             >

@@ -19,7 +19,7 @@ export function ResultView({
       <div className={`rounded-2xl p-5 text-white ${balanced ? "bg-ok" : "bg-warn"}`}>
         <p className="font-heading text-2xl leading-tight font-bold">{headline}</p>
       </div>
-      <ul className="flex flex-col divide-y divide-line rounded-xl border-2 border-line">
+      <ul className="flex flex-col divide-y divide-line card">
         {checks.map((c) => (
           <li key={c.key} className="flex items-center gap-3 px-4 py-3">
             <span

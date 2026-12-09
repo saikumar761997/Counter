@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-// Owner opens the app: lands on Tonight, opens a store, reads the change log and people.
+// Owner opens the app: lands on Now, opens a store, reads the change log and people.
 // Read-only: changes nothing.
-test("owner sees Tonight first and can read every screen", async ({ page }) => {
+test("owner sees Now first and can read every screen", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/login");
@@ -10,9 +10,9 @@ test("owner sees Tonight first and can read every screen", async ({ page }) => {
   await page.locator('input[name="pin"]').fill("400400");
   await page.locator('button[type="submit"]').click();
 
-  await expect(page).toHaveURL(/\/tonight/);
-  await expect(page.getByRole("heading", { name: /^Tonight/ })).toBeVisible();
-  await page.screenshot({ path: "test-results/owner-tonight.png", fullPage: true });
+  await expect(page).toHaveURL(/\/now/);
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
+  await page.screenshot({ path: "test-results/owner-now.png", fullPage: true });
 
   await page.getByRole("link", { name: /Derry/ }).first().click();
   await expect(page).toHaveURL(/\/stores\//);

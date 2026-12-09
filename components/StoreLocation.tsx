@@ -35,7 +35,7 @@ export function StoreLocation({
   }
 
   return (
-    <form ref={form} action={setStoreLocation} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
+    <form ref={form} action={setStoreLocation} className="flex flex-col gap-2 card p-4">
       <input type="hidden" name="id" value={storeId} />
       <input type="hidden" name="back" value={back} />
       <input type="hidden" name="lat" value={lat} />

@@ -94,8 +94,8 @@ export default async function AuditPage({
 
   return (
     <>
-      <Link href="/settings" className="text-sm text-accent">← Settings</Link>
-      <h1 className="font-heading text-2xl font-bold">Change log</h1>
+      <Link href="/settings" className="text-sm font-semibold text-muted">← Settings</Link>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">Change log</h1>
       <p className="text-sm text-muted">Who changed what, and when. Nobody can edit this list.</p>
 
       <form className="grid grid-cols-2 gap-2">

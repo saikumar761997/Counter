@@ -13,7 +13,7 @@ export function InviteForm({ stores, isOwner }: { stores: Store[]; isOwner: bool
   if (state.created) {
     const c = state.created;
     return (
-      <div className="flex flex-col gap-4 rounded-xl border-2 border-ok p-5">
+      <div className="flex flex-col gap-4 rounded-2xl border bg-white border-ok p-5">
         <p className="font-heading text-xl font-bold text-ok">{c.name} is added ✓</p>
         <p>Give them these to sign in. The PIN is shown only once.</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-lg">

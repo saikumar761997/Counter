@@ -25,7 +25,7 @@ export function SafeDrops({ initial }: { initial: { time: string | null; amountC
     <fieldset className="flex flex-col gap-3">
       <legend className="pb-1 font-heading text-lg font-bold">Safe drops</legend>
       {drops.map((d, i) => (
-        <div key={d.key} className="flex flex-col gap-2 rounded-xl border-2 border-line p-3">
+        <div key={d.key} className="flex flex-col gap-2 card p-3">
           <div className="flex items-end gap-2">
             <label className="flex flex-1 flex-col gap-1">
               <span className="text-xs text-muted">Drop {i + 1} amount</span>
