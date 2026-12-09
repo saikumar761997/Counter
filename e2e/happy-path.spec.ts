@@ -51,8 +51,11 @@ test("cashier closes the Dec 7 shift and sees lottery short $30", async ({ page 
 
   // 3. Cash
   await expect(page.getByRole("heading", { name: "Cash" })).toBeVisible();
-  await page.locator('input[name="drop_time"]').first().fill("22:46");
   await page.locator('input[name="drop_amount"]').first().fill("517.00");
+  await page.locator('input[name="drop_time"]').first().fill("22:46");
+  // Change safe counts from the paper sheet (rolls/bundles).
+  for (const [k, v] of Object.entries({ "1c": 0, "5c": 5, "10c": 5, "25c": 10, "1": 0, "5": 3, "10": 2 }))
+    await page.locator(`input[name="cs_${k}"]`).fill(String(v));
   await page.getByLabel("Cash counted in drawer").fill("324.43");
   await next(page);
 

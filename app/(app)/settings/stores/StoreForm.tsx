@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Store } from "@/lib/data";
+import { CHANGE_SAFE, DEFAULT_UNITS } from "@/lib/change-safe";
 import { saveStore } from "../actions";
 
 export function StoreForm({ store }: { store?: Store }) {
@@ -60,6 +61,22 @@ export function StoreForm({ store }: { store?: Store }) {
         <span className="text-sm font-medium">Over/short tolerance ($)</span>
         <input name="tolerance" defaultValue={tol} className="field" inputMode="decimal" />
       </label>
+      <fieldset className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
+        <legend className="px-1 text-sm font-medium">Change safe: dollars in one roll or bundle</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {CHANGE_SAFE.map((d) => (
+            <label key={d.key} className="flex flex-col gap-1">
+              <span className="text-xs text-muted">{d.label.replace(/s$/, "")}</span>
+              <input
+                name={`unit_${d.key}`}
+                defaultValue={((store?.change_safe_units?.[d.key] ?? DEFAULT_UNITS[d.key]) / 100).toFixed(2)}
+                inputMode="decimal"
+                className="field text-base"
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <button className="btn-primary">Save store</button>
     </form>
   );

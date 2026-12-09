@@ -11,6 +11,7 @@ export type Store = {
   lng: number | null;
   geofence_m: number;
   tolerance_cents: number;
+  change_safe_units: Record<string, number>;
   active: boolean;
 };
 
@@ -35,7 +36,7 @@ export type CoverGrant = {
   ended_at: string | null;
 };
 
-const STORE_COLS = "id, number, name, address, lat, lng, geofence_m, tolerance_cents, active";
+const STORE_COLS = "id, number, name, address, lat, lng, geofence_m, tolerance_cents, change_safe_units, active";
 const EMP_COLS = "id, full_name, email, phone, role, active, home_store_id";
 
 /** Stores the caller can see (RLS decides). */

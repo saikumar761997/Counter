@@ -19,6 +19,7 @@ export type CloseRow = {
   terminal_payouts_cents: number | null;
   counted_drawer_cents: number | null;
   change_safe: Record<string, number>;
+  change_safe_counts: Record<string, number>;
   note: string | null;
   started_by: string | null;
   submitted_by: string | null;
@@ -82,7 +83,7 @@ export type CloseBundle = {
 };
 
 const CLOSE_COLS =
-  "id, org_id, store_id, business_date, shift_started_at, status, current_step, pos_scratch_cents, pos_online_cents, pos_payouts_cents, pos_cash_sales_cents, begin_till_cents, terminal_online_cents, terminal_payouts_cents, counted_drawer_cents, change_safe, note, started_by, submitted_by, submitted_at, balanced, lottery_over_short_cents, cash_over_short_cents, counted_scratch_cents, result";
+  "id, org_id, store_id, business_date, shift_started_at, status, current_step, pos_scratch_cents, pos_online_cents, pos_payouts_cents, pos_cash_sales_cents, begin_till_cents, terminal_online_cents, terminal_payouts_cents, counted_drawer_cents, change_safe, change_safe_counts, note, started_by, submitted_by, submitted_at, balanced, lottery_over_short_cents, cash_over_short_cents, counted_scratch_cents, result";
 
 export async function getCloseRow(id: string): Promise<CloseRow | null> {
   const supabase = await createClient();

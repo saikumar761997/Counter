@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generatePin, normalizeUsPhone, toLoginEmail } from "@/lib/login-id";
 import { parseDollars } from "@/lib/money";
+import { CHANGE_SAFE, DEFAULT_UNITS } from "@/lib/change-safe";
 import { ROLES, type Role } from "@/lib/roles";
 import { canManageEmployee, getEmployee, listManagedStoreIds } from "@/lib/data";
 
@@ -36,7 +37,15 @@ export async function saveStore(form: FormData) {
   const tolerance = parseDollars(str(form, "tolerance") || "10");
   if (tolerance === null || tolerance < 0) back(path, { error: "Tolerance must be a dollar amount." });
 
+  const units: Record<string, number> = {};
+  for (const d of CHANGE_SAFE) {
+    const v = parseDollars(str(form, `unit_${d.key}`) || String(DEFAULT_UNITS[d.key] / 100));
+    if (v === null || v <= 0) back(path, { error: `Enter the dollar value of one ${d.label.replace(/s$/, "")}.` });
+    units[d.key] = v;
+  }
+
   const row = {
+    change_safe_units: units,
     name,
     number: str(form, "number") || null,
     address: str(form, "address") || null,

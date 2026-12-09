@@ -20,31 +20,23 @@ import { hasRoleAtLeast } from "@/lib/roles";
 import { Notice } from "@/components/ui/Notice";
 import { MoneyField, WizardHeader, WizardNav } from "@/components/close/Wizard";
 import { BinsStep, type BinView } from "@/components/close/BinsStep";
-import { SafeDrops } from "@/components/close/CashStep";
+import { ChangeSafe, SafeDrops } from "@/components/close/CashStep";
+import { FocusField } from "@/components/close/FocusField";
 import { PhotosStep } from "@/components/close/PhotosStep";
 import { ResultView, SubmitButton } from "@/components/close/ResultView";
 import { saveStep, submitClose } from "../../actions";
 
-const DENOMS: [string, string][] = [
-  ["1c", "1¢"],
-  ["5c", "5¢"],
-  ["10c", "10¢"],
-  ["25c", "25¢"],
-  ["1", "$1"],
-  ["5", "$5"],
-  ["10", "$10"],
-];
 
 export default async function CloseStepPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string; step: string }>;
-  searchParams: Promise<{ msg?: string; error?: string; edit?: string }>;
+  searchParams: Promise<{ msg?: string; error?: string; edit?: string; field?: string }>;
 }) {
   const me = await requireProfile();
   const { id, step: rawStep } = await params;
-  const { msg, error, edit } = await searchParams;
+  const { msg, error, edit, field } = await searchParams;
   if (!STEPS.includes(rawStep as Step)) notFound();
   const step = rawStep as Step;
 
@@ -96,7 +88,7 @@ export default async function CloseStepPage({
         return (
           <>
             <p className="text-muted">Only enter bins that sold. Everything else stays unchanged.</p>
-            <BinsStep bins={views} canActivate={hasRoleAtLeast(me.role, "shift_lead")} />
+            <BinsStep bins={views} canActivate={hasRoleAtLeast(me.role, "shift_lead")} tillScratchCents={close.pos_scratch_cents} />
           </>
         );
       }
@@ -106,14 +98,7 @@ export default async function CloseStepPage({
           <>
             <SafeDrops initial={bundle.drops.map((d) => ({ time: d.drop_time, amountCents: d.amount_cents }))} />
             <MoneyField name="counted_drawer" label="Cash counted in drawer" cents={close.counted_drawer_cents} />
-            <fieldset className="flex flex-col gap-3">
-              <legend className="pb-1 font-heading text-lg font-bold">Change safe</legend>
-              <div className="grid grid-cols-2 gap-3">
-                {DENOMS.map(([key, label]) => (
-                  <MoneyField key={key} name={`cs_${key}`} label={label} cents={close.change_safe?.[key]} />
-                ))}
-              </div>
-            </fieldset>
+            <ChangeSafe initial={close.change_safe_counts ?? {}} units={store.change_safe_units ?? {}} />
           </>
         );
 
@@ -133,13 +118,18 @@ export default async function CloseStepPage({
                 </span>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted">Left now</span>
+                    <span className="text-xs text-muted">
+                      Left now{c.remaining === null && <span className="ml-1 font-semibold text-warn">· Not counted</span>}
+                    </span>
                     <input
                       name={`remaining_${c.brand_id}`}
                       defaultValue={c.remaining ?? ""}
                       inputMode="numeric"
                       pattern="\d*"
-                      className="field text-center font-heading text-2xl"
+                      enterKeyHint="next"
+                      autoComplete="off"
+                      placeholder="Not counted"
+                      className="field text-center font-heading text-2xl placeholder:text-base placeholder:font-sans"
                     />
                   </label>
                   <label className="flex flex-col gap-1">
@@ -147,6 +137,8 @@ export default async function CloseStepPage({
                     <input
                       name={`sold_${c.brand_id}`}
                       defaultValue={c.sold ?? ""}
+                      enterKeyHint="next"
+                      autoComplete="off"
                       inputMode="numeric"
                       pattern="\d*"
                       className="field text-center font-heading text-2xl"
@@ -289,7 +281,12 @@ export default async function CloseStepPage({
             </p>
           </>
         )}
-        <Link href={`/close/${id}/bins${editing ? "?edit=1" : ""}`} className="btn-secondary">
+        {clCheck && clCheck.status !== "ok" && (
+          <Link href={`/close/${id}/checklist${editQ}`} className="btn-secondary">
+            Do checklist ({clCheck.detail})
+          </Link>
+        )}
+        <Link href={`/close/${id}/bins${editQ}`} className="btn-secondary">
           Recount bins
         </Link>
         <form action={submitClose} className="flex flex-col gap-3">
@@ -332,6 +329,7 @@ export default async function CloseStepPage({
       <WizardHeader step={step} storeName={store.name} />
       {editing && <p className="rounded-xl bg-accent/10 px-4 py-3 font-medium text-accent">Editing a submitted close. Changes are logged.</p>}
       <Notice msg={msg} error={error} />
+      {error && field && <FocusField name={field} />}
       {body}
       <WizardNav showBack={step !== "pos"} nextLabel={step === "photos" ? "See result" : "Next"} />
     </form>

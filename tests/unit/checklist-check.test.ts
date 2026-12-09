@@ -11,12 +11,10 @@ describe("checklistCheck", () => {
     expect(checklistCheck([], new Set())).toBeNull();
   });
   it("is ok when everything is ticked", () => {
-    expect(checklistCheck(tasks, new Set(["a", "b"]))).toMatchObject({ status: "ok", detail: "All 2 done" });
+    expect(checklistCheck(tasks, new Set(["a", "b"]))).toMatchObject({ status: "ok", detail: "2 of 2 done" });
   });
-  it("names skipped tasks", () => {
-    expect(checklistCheck(tasks, new Set(["a"]))).toMatchObject({
-      status: "flag",
-      detail: "1 of 2 done. Skipped: Empty coffee pots",
-    });
+  it("shows a short count when tasks are skipped", () => {
+    expect(checklistCheck(tasks, new Set(["a"]))).toMatchObject({ status: "flag", detail: "1 of 2 done" });
+    expect(checklistCheck(tasks, new Set())).toMatchObject({ detail: "0 of 2 done" });
   });
 });

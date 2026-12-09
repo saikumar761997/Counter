@@ -9,6 +9,7 @@ import { checklistCheck } from "@/lib/checklist-check";
 import { missingParts } from "@/lib/close-readiness";
 import { getStore } from "@/lib/data";
 import { parseDollars } from "@/lib/money";
+import { CHANGE_SAFE, DEFAULT_UNITS } from "@/lib/change-safe";
 import { hasRoleAtLeast } from "@/lib/roles";
 
 function str(form: FormData, key: string): string {
@@ -34,26 +35,31 @@ export async function startClose(form: FormData) {
   go(`/close/${id}/${step}`);
 }
 
-type Errors = string[];
+/** Error messages, plus the name of the first field that's wrong (to scroll to it). */
+type Errors = string[] & { field?: string };
+function fail(errors: Errors, msg: string, field?: string) {
+  errors.push(msg);
+  if (field && !errors.field) errors.field = field;
+}
 
 function money(form: FormData, key: string, label: string, errors: Errors, required: boolean): number | null {
   const raw = str(form, key);
   if (raw === "") {
-    if (required) errors.push(`Enter ${label}.`);
+    if (required) fail(errors, `Enter ${label}.`, key);
     return null;
   }
   const cents = parseDollars(raw);
   if (cents === null || cents < 0) {
-    errors.push(`${label[0].toUpperCase()}${label.slice(1)} should be a dollar amount like 218.00.`);
+    fail(errors, `${label[0].toUpperCase()}${label.slice(1)} should be a dollar amount like 218.00.`, key);
     return null;
   }
   return cents;
 }
 
-function count(raw: string, label: string, errors: Errors): number | null {
+function count(raw: string, label: string, errors: Errors, field?: string): number | null {
   if (raw === "") return null;
   if (!/^\d+$/.test(raw)) {
-    errors.push(`${label} should be a whole number.`);
+    fail(errors, `${label} should be a whole number.`, field);
     return null;
   }
   return Number(raw);
@@ -81,6 +87,7 @@ export async function saveStep(form: FormData) {
   if (editing && !hasRoleAtLeast(me.role, "manager")) go(`/close/${closeId}/review`);
 
   const errors: Errors = [];
+  const bad = () => go(here, { error: errors.join(" "), ...(errors.field ? { field: errors.field } : {}) });
 
   if (step === "pos") {
     const patch = {
@@ -92,7 +99,7 @@ export async function saveStep(form: FormData) {
       terminal_online_cents: money(form, "terminal_online", "terminal online sales", errors, false),
       terminal_payouts_cents: money(form, "terminal_payouts", "terminal cashes", errors, false),
     };
-    if (errors.length && strict) go(here, { error: errors.join(" ") });
+    if (errors.length && strict) bad();
     const { error } = await supabase.from("closes").update(patch).eq("id", closeId);
     if (error) go(here, { error: error.message });
   }
@@ -101,7 +108,7 @@ export async function saveStep(form: FormData) {
     for (const b of bundle.bins) {
       const raw = str(form, `now_${b.bin_id}`);
       const finished = form.get(`finished_${b.bin_id}`) === "on";
-      const now = count(raw, `Bin ${b.bin_no}`, errors);
+      const now = count(raw, `Bin ${b.bin_no}`, errors, `now_${b.bin_id}`);
       if (now !== b.now_ticket || finished !== b.pack_finished) {
         const { error } = await supabase
           .from("close_bin_counts")
@@ -111,7 +118,7 @@ export async function saveStep(form: FormData) {
         if (error) errors.push(`Bin ${b.bin_no}: ${error.message}`);
       }
     }
-    if (errors.length && strict) go(here, { error: errors.join(" ") });
+    if (errors.length && strict) bad();
   }
 
   if (step === "cash") {
@@ -123,18 +130,27 @@ export async function saveStep(form: FormData) {
       if (a === "") return;
       const cents = parseDollars(a);
       if (cents === null || cents <= 0) {
-        errors.push(`Safe drop ${i + 1} should be a dollar amount.`);
+        fail(errors, `Safe drop ${i + 1} should be a dollar amount.`, "drop_amount");
         return;
       }
-      drops.push({ drop_time: times[i]?.trim() || null, amount_cents: cents });
+      const t = times[i]?.trim() || "";
+      if (!/^\d{2}:\d{2}$/.test(t)) fail(errors, `Add the time of safe drop ${i + 1} (tap Now).`, "drop_time");
+      drops.push({ drop_time: t || null, amount_cents: cents });
     });
     const counted = money(form, "counted_drawer", "the cash counted in the drawer", errors, strict);
+    // Change safe: counts of rolls/bundles, valued with the store's sizes.
+    const store = await getStore(bundle.close.store_id);
+    const units = store?.change_safe_units ?? DEFAULT_UNITS;
+    const counts: Record<string, number> = {};
     const changeSafe: Record<string, number> = {};
-    for (const d of ["1c", "5c", "10c", "25c", "1", "5", "10"]) {
-      const v = money(form, `cs_${d}`, `change safe ${d}`, errors, false);
-      if (v !== null) changeSafe[d] = v;
+    for (const d of CHANGE_SAFE) {
+      const v = count(str(form, `cs_${d.key}`), `Change safe ${d.label}`, errors, `cs_${d.key}`);
+      if (v !== null) {
+        counts[d.key] = v;
+        changeSafe[d.key] = v * (units[d.key] ?? DEFAULT_UNITS[d.key]);
+      }
     }
-    if (errors.length && strict) go(here, { error: errors.join(" ") });
+    if (errors.length && strict) bad();
 
     const { error: delErr } = await supabase.from("safe_drops").delete().eq("close_id", closeId);
     if (delErr) go(here, { error: delErr.message });
@@ -146,16 +162,16 @@ export async function saveStep(form: FormData) {
     }
     const { error } = await supabase
       .from("closes")
-      .update({ counted_drawer_cents: counted, change_safe: changeSafe })
+      .update({ counted_drawer_cents: counted, change_safe: changeSafe, change_safe_counts: counts })
       .eq("id", closeId);
     if (error) go(here, { error: error.message });
   }
 
   if (step === "cartons") {
     for (const c of bundle.cartons) {
-      const remaining = count(str(form, `remaining_${c.brand_id}`), `${c.brand_name} remaining`, errors);
-      const sold = count(str(form, `sold_${c.brand_id}`), `${c.brand_name} sold`, errors);
-      if (strict && remaining === null) errors.push(`Enter cartons left for ${c.brand_name}.`);
+      const remaining = count(str(form, `remaining_${c.brand_id}`), `${c.brand_name} remaining`, errors, `remaining_${c.brand_id}`);
+      const sold = count(str(form, `sold_${c.brand_id}`), `${c.brand_name} sold`, errors, `sold_${c.brand_id}`);
+      if (strict && remaining === null) fail(errors, `Enter cartons left for ${c.brand_name}.`, `remaining_${c.brand_id}`);
       const { error } = await supabase
         .from("close_carton_counts")
         .update({ remaining, sold })
@@ -163,7 +179,7 @@ export async function saveStep(form: FormData) {
         .eq("brand_id", c.brand_id);
       if (error) errors.push(error.message);
     }
-    if (errors.length && strict) go(here, { error: errors.join(" ") });
+    if (errors.length && strict) bad();
   }
 
   if (step === "checklist") {
