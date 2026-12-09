@@ -10,7 +10,7 @@ function str(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
 }
 function go(path: string, params?: Record<string, string>): never {
-  redirect(params ? `${path}?${new URLSearchParams(params).toString()}` : path);
+  redirect(params ? `${path}${path.includes("?") ? "&" : "?"}${new URLSearchParams(params).toString()}` : path);
 }
 /** Only send people back to pages inside the app. */
 function back(form: FormData, fallback = "/"): string {
@@ -28,12 +28,13 @@ export async function clockIn(form: FormData) {
   go("/", { msg: "Clocked in." });
 }
 
-export async function clockOut() {
+export async function clockOut(form?: FormData) {
   await requireProfile();
+  const to = form ? back(form, "/") : "/";
   const supabase = await createClient();
   const { error } = await supabase.rpc("clock_out");
-  if (error) go("/", { error: error.message });
-  go("/", { msg: "Clocked out. Thanks!" });
+  if (error) go(to, { error: error.message });
+  go(to, { msg: "Clocked out. Thanks!" });
 }
 
 export async function addShiftNote(form: FormData) {
@@ -111,4 +112,75 @@ export async function toggleOpeningTask(form: FormData) {
   }
   revalidatePath("/");
   go("/");
+}
+
+/** Employee fixes their own shift: no reason, no approval. Original times are kept. */
+export async function fixMyTime(form: FormData) {
+  await requireProfile();
+  const entryId = str(form, "entry_id");
+  const to = back(form, "/timesheet");
+  if (!UUID.test(entryId)) go(to, { error: "Something went wrong." });
+  const clockIn = localToIso(str(form, "in_date"), str(form, "in_time"));
+  if (!clockIn) go(to, { error: "Enter when you started." });
+  const outDate = str(form, "out_date");
+  const outTime = str(form, "out_time");
+  const stillHere = str(form, "still_here") === "1";
+  let clockOut: string | null = null;
+  if (!stillHere) {
+    clockOut = localToIso(outDate, outTime);
+    if (!clockOut) go(to, { error: "Enter when you finished." });
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("fix_my_time", { p_entry: entryId, p_clock_in: clockIn, p_clock_out: clockOut });
+  if (error) go(to, { error: error.message });
+  revalidatePath("/timesheet");
+  go(to, { msg: "Time saved." });
+}
+
+/** Employee adds a shift they forgot to clock in for. */
+export async function addMissedShift(form: FormData) {
+  await requireProfile();
+  const storeId = str(form, "store_id");
+  const to = back(form, "/timesheet");
+  if (!UUID.test(storeId)) go(to, { error: "Pick a store." });
+  const date = str(form, "date");
+  const clockIn = localToIso(date, str(form, "in_time"));
+  let clockOut = localToIso(date, str(form, "out_time"));
+  if (!clockIn || !clockOut) go(to, { error: "Enter when you started and finished." });
+  // Finished after midnight: the end is on the next day.
+  if (clockOut <= clockIn) clockOut = new Date(new Date(clockOut).getTime() + 86_400_000).toISOString();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_missed_shift", { p_store: storeId, p_clock_in: clockIn, p_clock_out: clockOut });
+  if (error) go(to, { error: error.message });
+  revalidatePath("/timesheet");
+  go(to, { msg: "Shift added." });
+}
+
+/** Manager/owner clocks out someone who forgot. */
+export async function managerClockOut(form: FormData) {
+  await requireProfile("manager");
+  const entryId = str(form, "entry_id");
+  const to = back(form, "/now");
+  if (!UUID.test(entryId)) go(to, { error: "Something went wrong." });
+  const iso = localToIso(str(form, "date"), str(form, "time"));
+  if (!iso) go(to, { error: "Enter the clock-out time." });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("manager_clock_out", { p_entry: entryId, p_time: iso });
+  if (error) go(to, { error: error.message });
+  revalidatePath("/now");
+  go(to, { msg: "Clocked out." });
+}
+
+/** Manager/owner: an employee's big time edit looks fine, or undo it. */
+export async function reviewTimeEdit(form: FormData) {
+  await requireProfile("manager");
+  const entryId = str(form, "entry_id");
+  const undo = str(form, "decision") === "undo";
+  const to = back(form, "/now");
+  if (!UUID.test(entryId)) go(to, { error: "Something went wrong." });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("review_time_edit", { p_entry: entryId, p_undo: undo });
+  if (error) go(to, { error: error.message });
+  revalidatePath("/now");
+  go(to, { msg: undo ? "Change undone." : "Marked as seen." });
 }

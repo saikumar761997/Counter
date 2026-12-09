@@ -115,7 +115,7 @@ export function BinsStep({
               inputMode="numeric"
               enterKeyHint="go"
               autoComplete="off"
-              className="min-h-11 w-20 rounded-lg border-2 border-line px-2 text-center text-lg outline-none focus:border-accent"
+              className="min-h-11 w-20 rounded-lg border border-[#d0d5dd] bg-white px-2 text-center text-lg outline-none focus:border-accent"
             />
             <button type="button" onClick={doJump} className="btn-ghost">
               Go
@@ -136,7 +136,7 @@ export function BinsStep({
             ref={(el) => {
               if (el) cards.current.set(b.binId, el);
             }}
-            className={`scroll-mt-28 rounded-xl border-2 p-3 ${r.flags.length ? "border-warn" : isOpen ? "border-accent" : "border-line"}`}
+            className={`scroll-mt-28 rounded-2xl border bg-white p-3 ${r.flags.length ? "border-warn" : isOpen ? "border-accent" : "border-line"}`}
           >
             <button
               type="button"

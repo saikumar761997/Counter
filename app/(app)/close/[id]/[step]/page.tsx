@@ -25,6 +25,7 @@ import { FocusField } from "@/components/close/FocusField";
 import { PhotosStep } from "@/components/close/PhotosStep";
 import { ResultView, SubmitButton } from "@/components/close/ResultView";
 import { saveStep, submitClose } from "../../actions";
+import { clockOut } from "../../../time/actions";
 
 
 export default async function CloseStepPage({
@@ -63,7 +64,7 @@ export default async function CloseStepPage({
             <MoneyField name="pos_payouts" label="Lottery payouts" cents={close.pos_payouts_cents} />
             <MoneyField name="pos_cash_sales" label="Cash sales" cents={close.pos_cash_sales_cents} />
             <MoneyField name="begin_till" label="Beginning till balance" cents={close.begin_till_cents} />
-            <fieldset className="flex flex-col gap-4 rounded-xl border-2 border-line p-4">
+            <fieldset className="flex flex-col gap-4 card p-4">
               <legend className="px-1 text-sm font-medium">From the lottery terminal report (optional)</legend>
               <MoneyField name="terminal_online" label="Online sales" cents={close.terminal_online_cents} />
               <MoneyField name="terminal_payouts" label="Cashes paid" cents={close.terminal_payouts_cents} />
@@ -109,7 +110,7 @@ export default async function CloseStepPage({
           <>
             <p className="text-muted">Cartons left on the shelf for each brand.</p>
             {bundle.cartons.map((c) => (
-              <div key={c.brand_id} className="flex flex-col gap-2 rounded-xl border-2 border-line p-3">
+              <div key={c.brand_id} className="flex flex-col gap-2 card p-3">
                 <span className="font-semibold">
                   {c.brand_name}
                   {c.previous_count !== null && (
@@ -159,7 +160,7 @@ export default async function CloseStepPage({
             {checklist.tasks.map((t) => (
               <label
                 key={t.id}
-                className="flex min-h-14 items-center gap-3 rounded-xl border-2 border-line px-4 has-[:checked]:border-ok/50 has-[:checked]:bg-ok/5"
+                className="flex min-h-14 items-center gap-3 card px-4 has-[:checked]:border-ok/50 has-[:checked]:bg-ok/5"
               >
                 <input type="hidden" name="task" value={t.id} />
                 <input type="hidden" name={`label_${t.id}`} value={t.label} />
@@ -199,22 +200,23 @@ export default async function CloseStepPage({
     // Submitted and not being edited: show what was stored (the locked result).
     if (close.status === "submitted" && !editing) {
       const stored = close.result;
-      const { data: flagRows } = await (await createClient())
-        .from("flags")
-        .select("message")
-        .eq("close_id", close.id)
-        .neq("status", "superseded");
+      const sb = await createClient();
+      const [{ data: flagRows }, { data: myOpen }] = await Promise.all([
+        sb.from("flags").select("message").eq("close_id", close.id).neq("status", "superseded"),
+        sb.from("time_entries").select("id, store_id").eq("user_id", me.id).is("clock_out", null).maybeSingle(),
+      ]);
+      const stillIn = !!myOpen;
       return (
         <>
           <Notice msg={msg === "submitted" ? undefined : msg} error={error} />
           {close.balanced ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border-4 border-ok p-6 text-center">
-              <span className="text-5xl">✓</span>
-              <p className="font-heading text-3xl font-bold text-ok">Clean shift ✓</p>
+            <div className="card flex flex-col items-center gap-2 p-6 text-center">
+              <span className="grid size-16 place-items-center rounded-full bg-[#ecfdf3] text-3xl text-ok">✓</span>
+              <p className="font-heading text-3xl font-bold text-ok">Clean shift</p>
               <p className="text-muted">
                 {store.name} · {close.submitted_at ? fmt.format(new Date(close.submitted_at)) : ""}
               </p>
-              <p className="text-sm text-muted">Submitted and clocked out. Thank you!</p>
+              <p className="text-sm text-muted">Submitted. Thank you!</p>
             </div>
           ) : (
             <>
@@ -229,7 +231,7 @@ export default async function CloseStepPage({
                   flags={(flagRows ?? []).map((f) => f.message as string)}
                 />
               )}
-              {close.note && <p className="rounded-xl bg-line/60 px-4 py-3">Note: {close.note}</p>}
+              {close.note && <p className="rounded-xl bg-canvas px-4 py-3">Note: {close.note}</p>}
             </>
           )}
           {canManage && (
@@ -237,9 +239,23 @@ export default async function CloseStepPage({
               Edit numbers (manager)
             </Link>
           )}
-          <Link href="/" className="btn-primary">
-            Done
-          </Link>
+          {stillIn ? (
+            <section className="card flex flex-col gap-3 p-5">
+              <p className="font-heading text-lg font-bold">Done for the day?</p>
+              <p className="-mt-2 text-sm text-muted">If you still have side work, like the cooler or trash, keep working and clock out when you leave.</p>
+              <form action={clockOut}>
+                <input type="hidden" name="back" value="/" />
+                <button className="btn-primary w-full">Clock out</button>
+              </form>
+              <Link href="/" className="btn-secondary">
+                Keep working
+              </Link>
+            </section>
+          ) : (
+            <Link href="/" className="btn-primary">
+              Done
+            </Link>
+          )}
         </>
       );
     }
@@ -256,7 +272,7 @@ export default async function CloseStepPage({
         {editing && <p className="rounded-xl bg-accent/10 px-4 py-3 font-medium text-accent">Editing a submitted close. Changes are logged.</p>}
         <Notice msg={msg} error={error} />
         {missing.length > 0 ? (
-          <div className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-line/40 p-5">
+          <div className="flex flex-col gap-3 card p-5">
             <p className="font-heading text-2xl font-bold text-muted">Not finished</p>
             <p>Fill in: {missing.map((m) => m.label).join(", ")}</p>
             <div className="flex flex-col gap-2">
@@ -307,7 +323,7 @@ export default async function CloseStepPage({
                   required={!result.balanced}
                   rows={3}
                   defaultValue={close.note ?? ""}
-                  className="rounded-xl border-2 border-line p-3 text-lg outline-none focus:border-accent"
+                  className="card p-3 text-lg outline-none focus:border-accent"
                 />
               </label>
               <SubmitButton disabled={missing.length > 0}>

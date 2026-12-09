@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight, Clock } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { listAccess, listActiveCovers, listStores } from "@/lib/data";
@@ -10,6 +11,10 @@ import { ClockIn } from "@/components/home/ClockIn";
 import { startClose } from "./close/actions";
 import { addShiftNote, clockOut, toggleOpeningTask } from "./time/actions";
 
+function nowMs(): number {
+  return Date.now();
+}
+
 type Note = { id: string; body: string; created_at: string; author: { full_name: string } | null };
 type Task = { id: string; label: string; sort_order: number };
 
@@ -20,10 +25,10 @@ export default async function HomePage({
 }) {
   const me = await requireProfile();
   const { reason, msg, error } = await searchParams;
-  // Owners and managers start on Tonight; their own clock-in lives there.
+  // Owners and managers start on Now; their own clock-in lives there.
   if (hasRoleAtLeast(me.role, "manager")) {
     const qs = new URLSearchParams(Object.entries({ msg, error }).filter(([, v]) => v) as [string, string][]).toString();
-    redirect(`/tonight${qs ? `?${qs}` : ""}`);
+    redirect(`/now${qs ? `?${qs}` : ""}`);
   }
   const supabase = await createClient();
   const [stores, access, covers, openEntry, drafts] = await Promise.all([
@@ -80,7 +85,7 @@ export default async function HomePage({
   const ticked = new Set((ticks?.data ?? []).map((t) => t.task_id as string));
 
   function tag(id: string): string {
-    if (id === me.home_store_id) return "Home";
+    if (id === me.home_store_id) return "My store";
     const cover = covers.find((c) => c.store_id === id);
     if (cover) return `Covering until ${formatTime(cover.expires_at)}`;
     if (managed.has(id) || allowed.has(id)) return "Can work here";
@@ -92,7 +97,22 @@ export default async function HomePage({
     <>
       {reason === "forbidden" && <p className="font-medium text-warn">That page is for managers and owners.</p>}
       <Notice msg={msg} error={error} />
-      <h1 className="font-heading text-2xl font-bold">Hi, {me.full_name.split(" ")[0]}</h1>
+      <h1 className="font-heading text-[30px] leading-tight font-bold">Hi, {me.full_name.split(" ")[0]}</h1>
+
+      {entry && clockedStore && nowMs() - new Date(entry.clock_in).getTime() > 12 * 3_600_000 && (
+        <Link href="/timesheet" className="card flex items-center gap-3 px-4 py-3.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#fffaeb] text-amber">
+            <Clock size={18} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Still clocked in at {clockedStore.name}</span>
+            <span className="block text-[13px] text-muted">
+              Since {formatDay(entry.clock_in)} {formatTime(entry.clock_in)}. Forgot to clock out? Fix it in one tap.
+            </span>
+          </span>
+          <ChevronRight size={18} className="text-faint" aria-hidden />
+        </Link>
+      )}
 
       {entry && clockedStore ? (
         <section className="flex flex-col gap-3">
@@ -129,7 +149,7 @@ export default async function HomePage({
 
       {entry && openingTasks.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="font-heading text-lg font-bold">
+          <h2 className="section-title">
             Opening checklist{" "}
             <span className="text-sm font-normal text-muted">
               {openingTasks.filter((t) => ticked.has(t.id)).length} of {openingTasks.length}
@@ -145,7 +165,7 @@ export default async function HomePage({
                 <input type="hidden" name="label" value={t.label} />
                 <input type="hidden" name="done" value={done ? "1" : "0"} />
                 <button
-                  className={`flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-4 text-left ${
+                  className={`flex min-h-12 w-full items-center gap-3 rounded-2xl border bg-white px-4 text-left ${
                     done ? "border-ok/40 bg-ok/5" : "border-line"
                   }`}
                   aria-pressed={done}
@@ -167,9 +187,9 @@ export default async function HomePage({
 
       {noteStore && (
         <section className="flex flex-col gap-2">
-          <h2 className="font-heading text-lg font-bold">Notes · {noteStore.name}</h2>
+          <h2 className="section-title">Notes · {noteStore.name}</h2>
           {last?.note && (
-            <div className="rounded-xl bg-line/40 px-4 py-3">
+            <div className="rounded-xl bg-canvas px-4 py-3">
               <p className="text-sm text-muted">
                 Last close · {last.submitter?.full_name ?? "Someone"} · {formatDay(last.submitted_at)} {formatTime(last.submitted_at)}
               </p>
@@ -177,7 +197,7 @@ export default async function HomePage({
             </div>
           )}
           {recentNotes.map((n) => (
-            <div key={n.id} className="rounded-xl border-2 border-line px-4 py-3">
+            <div key={n.id} className="card px-4 py-3">
               <p className="text-sm text-muted">
                 {n.author?.full_name ?? "Someone"} · {formatDay(n.created_at)} {formatTime(n.created_at)}
               </p>
@@ -204,9 +224,9 @@ export default async function HomePage({
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="font-heading text-lg font-bold">Your stores</h2>
+        <h2 className="section-title">Your stores</h2>
         {active.map((s) => (
-          <div key={s.id} className="flex min-h-12 items-center justify-between rounded-xl border-2 border-line px-4">
+          <div key={s.id} className="flex min-h-12 items-center justify-between card px-4">
             <span className="font-semibold">
               {s.number ? `#${s.number} ` : ""}
               {s.name}

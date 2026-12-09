@@ -25,12 +25,12 @@ export default async function ActivatePage({
       <Link href={close ? `/close/${close}/bins` : `/bins?store=${bin.store_id}`} className="text-sm text-accent">
         ← {close ? "Back to the close" : "Bins"}
       </Link>
-      <h1 className="font-heading text-2xl font-bold">
+      <h1 className="font-heading text-[28px] leading-tight font-bold">
         New pack · Bin {bin.bin_no}
         <span className="block text-base font-normal text-muted">{store?.name}</span>
       </h1>
       {bin.pack && (
-        <p className="rounded-xl bg-line/60 px-4 py-3">
+        <p className="rounded-xl bg-canvas px-4 py-3">
           Now: {bin.pack.game_name} · {formatCents(bin.pack.price_cents)} · next ticket #{bin.pack.last_counted_ticket}
         </p>
       )}

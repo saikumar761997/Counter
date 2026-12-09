@@ -10,7 +10,7 @@ export function StorePicker({ stores, current, basePath }: { stores: Store[]; cu
         <Link
           key={s.id}
           href={`${basePath}?store=${s.id}`}
-          className={`flex min-h-11 shrink-0 items-center rounded-full border-2 px-4 font-semibold ${s.id === current ? "border-accent bg-accent text-white" : "border-line"}`}
+          className={`flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition ${s.id === current ? "bg-ink text-white" : "bg-white text-[#344054] shadow-[0_1px_2px_rgba(16,24,40,0.06)]"}`}
         >
           {s.name}
         </Link>

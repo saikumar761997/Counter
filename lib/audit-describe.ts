@@ -203,8 +203,14 @@ export function describeAudit(group: AuditRow[], ctx: AuditContext): AuditEvent 
     case "time_entries": {
       const e = r.action === "insert" ? { user_id: String(n.user_id), store_id: String(n.store_id) } : ctx.timeEntries.get(r.row_id);
       const who = e ? person(e.user_id) : "Someone";
-      if (r.action === "insert") {
+      if (r.action === "insert" && String(n.added_by_employee) === "true") {
+        text = `${who} added a missed shift at ${store(e?.store_id)}`;
+      } else if (r.action === "insert") {
         text = `${who} clocked in at ${store(e?.store_id)}${n.note ? " (when the close started)" : ""}`;
+      } else if (r.action === "delete") {
+        text = `Added shift removed (undone by a manager)`;
+      } else if (fields.has("edit_seen_at") && !fields.has("clock_in") && !fields.has("clock_out")) {
+        text = `${who}: time edit marked as seen`;
       } else if (fields.has("clock_out") && fields.get("clock_out")!.old_value === null) {
         text = `${who} clocked out`;
       } else {

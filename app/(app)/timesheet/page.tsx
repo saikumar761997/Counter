@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { listEmployees, listStores } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -7,22 +8,31 @@ import { businessDate, formatDay, formatTime } from "@/lib/business-date";
 import { weekStartIso } from "@/lib/tonight";
 import { entryHours, isLongShift } from "@/lib/timesheet";
 import { Notice } from "@/components/ui/Notice";
-import { decidePunchFix, requestPunchFix } from "../time/actions";
+import { addMissedShift, fixMyTime, managerClockOut } from "../time/actions";
 
-type Entry = { id: string; user_id: string; store_id: string; clock_in: string; clock_out: string | null; note: string | null };
-type Fix = {
+type Entry = {
   id: string;
-  time_entry_id: string;
   user_id: string;
   store_id: string;
-  field: "clock_in" | "clock_out";
-  requested_time: string;
-  reason: string;
-  status: "pending" | "approved" | "rejected";
+  clock_in: string;
+  clock_out: string | null;
+  edited_at: string | null;
+  edited_by: string | null;
+  orig_clock_in: string | null;
+  orig_clock_out: string | null;
+  added_by_employee: boolean;
 };
+
+const FIX_WINDOW_MS = 7 * 86_400_000;
 
 function nowMs(): number {
   return Date.now();
+}
+/** "21:05" in New York, for <input type="time">. */
+function hhmm(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+    new Date(iso),
+  );
 }
 
 export default async function TimesheetPage({
@@ -44,87 +54,116 @@ export default async function TimesheetPage({
   const supabase = await createClient();
   let q = supabase
     .from("time_entries")
-    .select("id, user_id, store_id, clock_in, clock_out, note")
+    .select("id, user_id, store_id, clock_in, clock_out, edited_at, edited_by, orig_clock_in, orig_clock_out, added_by_employee")
     .gte("clock_in", start)
     .lt("clock_in", end)
     .order("clock_in");
   if (!manager) q = q.eq("user_id", me.id);
-  const [stores, employees, entriesRes, fixesRes] = await Promise.all([
-    listStores(),
-    listEmployees(),
-    q,
-    supabase
-      .from("punch_fixes")
-      .select("id, time_entry_id, user_id, store_id, field, requested_time, reason, status")
-      .order("created_at", { ascending: false })
-      .limit(50),
-  ]);
+  const [stores, employees, entriesRes] = await Promise.all([listStores(), listEmployees(), q]);
   const entries = (entriesRes.data ?? []) as Entry[];
-  const fixes = (fixesRes.data ?? []) as Fix[];
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const empName = new Map(employees.map((e) => [e.id, e.full_name]));
   const now = new Date(nowMs());
-  const pendingForMe = fixes.filter((f) => f.status === "pending" && f.user_id !== me.id && manager);
-  const fixesByEntry = new Map<string, Fix[]>();
-  for (const f of fixes) fixesByEntry.set(f.time_entry_id, [...(fixesByEntry.get(f.time_entry_id) ?? []), f]);
+  const today = businessDate(now);
 
   const byUser = new Map<string, Entry[]>();
   for (const e of entries) byUser.set(e.user_id, [...(byUser.get(e.user_id) ?? []), e]);
+  if (!byUser.has(me.id) && !manager) byUser.set(me.id, []);
   const people = [...byUser.keys()].sort((a, b) =>
     a === me.id ? -1 : b === me.id ? 1 : (empName.get(a) ?? "").localeCompare(empName.get(b) ?? ""),
   );
-  const fieldLabel = { clock_in: "Clock in", clock_out: "Clock out" } as const;
+
+  function EditedNote({ e }: { e: Entry }) {
+    if (!e.edited_at) return null;
+    const by = e.edited_by === e.user_id ? "them" : empName.get(e.edited_by ?? "")?.split(" ")[0] ?? "a manager";
+    const mineEdit = e.edited_by === me.id;
+    return (
+      <details className="mt-1 text-sm">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full bg-[#f2f4f7] px-2 py-0.5 text-xs font-semibold text-muted [&::-webkit-details-marker]:hidden">
+          <Pencil size={11} aria-hidden /> {e.added_by_employee ? "Added" : "Edited"}
+        </summary>
+        <p className="mt-1 text-muted">
+          {e.added_by_employee
+            ? `Added ${mineEdit ? "by you" : `by ${by}`} after the shift.`
+            : `Was ${e.orig_clock_in ? formatTime(e.orig_clock_in) : "?"} – ${e.orig_clock_out ? formatTime(e.orig_clock_out) : "no clock-out"}. Changed ${mineEdit ? "by you" : `by ${by}`} ${formatDay(e.edited_at)}.`}
+        </p>
+      </details>
+    );
+  }
 
   function EntryRow({ e, mine }: { e: Entry; mine: boolean }) {
     const hours = entryHours(e, now);
     const long = isLongShift(e, now);
-    const entryFixes = fixesByEntry.get(e.id) ?? [];
-    const pending = entryFixes.some((f) => f.status === "pending");
+    const canFix = mine && now.getTime() - new Date(e.clock_in).getTime() < FIX_WINDOW_MS;
+    const canClockOut = manager && !mine && !e.clock_out;
     return (
-      <li className={`rounded-xl border-2 px-4 py-3 ${long ? "border-warn" : "border-line"}`}>
+      <li className="py-3">
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-semibold">
             {formatDay(e.clock_in)} · {storeName.get(e.store_id) ?? "Store"}
           </span>
           <span className="font-heading font-bold tabular-nums">{hours.toFixed(1)} h</span>
         </div>
-        <p className="text-sm text-muted">
+        <p className={`text-sm ${long ? "font-medium text-amber" : "text-muted"}`}>
           {formatTime(e.clock_in)} – {e.clock_out ? formatTime(e.clock_out) : "still clocked in"}
+          {long && " · over 12 h"}
         </p>
-        {long && <p className="text-sm font-medium text-warn">Over 14 hours. Missed punch?</p>}
-        {entryFixes.map((f) => (
-          <p key={f.id} className="text-sm text-muted">
-            Fix {f.status}: {fieldLabel[f.field]} → {formatDay(f.requested_time)} {formatTime(f.requested_time)}
-          </p>
-        ))}
-        {mine && !pending && (
-          <details className="mt-2">
-            <summary className="btn-ghost -mx-3 inline-flex cursor-pointer items-center">Fix my time</summary>
-            <form action={requestPunchFix} className="mt-2 flex flex-col gap-2">
+        <EditedNote e={e} />
+        {canFix && (
+          <details className="group mt-1">
+            <summary className="btn-ghost -mx-3 inline-flex cursor-pointer list-none items-center gap-1 text-sm [&::-webkit-details-marker]:hidden">
+              <Pencil size={14} aria-hidden /> Fix time
+            </summary>
+            <form action={fixMyTime} className="mt-2 flex flex-col gap-3">
               <input type="hidden" name="entry_id" value={e.id} />
               <input type="hidden" name="back" value={self} />
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                Which punch?
-                <select name="field" defaultValue={e.clock_out && !long ? "clock_in" : "clock_out"} className="field text-base">
-                  <option value="clock_in">Clock in</option>
-                  <option value="clock_out">Clock out</option>
-                </select>
-              </label>
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Date
-                  <input type="date" name="date" required defaultValue={businessDate(e.clock_in)} className="field text-base" />
+                  Started
+                  <input type="date" name="in_date" required defaultValue={businessDate(e.clock_in)} max={today} className="field min-h-12 text-base" />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Actual time
-                  <input type="time" name="time" required className="field text-base" />
+                  &nbsp;
+                  <input type="time" name="in_time" required defaultValue={hhmm(e.clock_in)} className="field min-h-12 text-base" />
+                </label>
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  Finished
+                  <input
+                    type="date"
+                    name="out_date"
+                    defaultValue={businessDate(e.clock_out ?? now.toISOString())}
+                    max={today}
+                    className="field min-h-12 text-base"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  &nbsp;
+                  <input type="time" name="out_time" defaultValue={e.clock_out ? hhmm(e.clock_out) : ""} className="field min-h-12 text-base" />
                 </label>
               </div>
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                Reason
-                <input name="reason" required maxLength={200} placeholder="Forgot to clock out" className="field text-base" />
-              </label>
-              <button className="btn-secondary">Send to manager</button>
+              {!e.clock_out && (
+                <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+                  <input type="checkbox" name="still_here" value="1" className="size-5 accent-ink" />
+                  I&apos;m still working (just fix the start)
+                </label>
+              )}
+              <button className="btn-primary min-h-12 text-base">Save</button>
+            </form>
+          </details>
+        )}
+        {canClockOut && (
+          <details className="group mt-1">
+            <summary className="btn-ghost -mx-3 inline-flex cursor-pointer list-none items-center text-sm [&::-webkit-details-marker]:hidden">
+              Clock out for them
+            </summary>
+            <form action={managerClockOut} className="mt-2 flex flex-col gap-3">
+              <input type="hidden" name="entry_id" value={e.id} />
+              <input type="hidden" name="back" value={self} />
+              <div className="grid grid-cols-2 gap-2">
+                <input type="date" name="date" required defaultValue={today} className="field min-h-12 text-base" aria-label="Date" />
+                <input type="time" name="time" required defaultValue={hhmm(now.toISOString())} className="field min-h-12 text-base" aria-label="Time" />
+              </div>
+              <button className="btn-primary min-h-12 text-base">Clock out</button>
             </form>
           </details>
         )}
@@ -132,39 +171,64 @@ export default async function TimesheetPage({
     );
   }
 
+  const AddMissed = (
+    <details className="card group px-4 py-1">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 font-semibold text-accent [&::-webkit-details-marker]:hidden">
+        <Plus size={18} aria-hidden /> Add a shift I forgot to clock in for
+      </summary>
+      <form action={addMissedShift} className="flex flex-col gap-3 pb-4">
+        <input type="hidden" name="back" value={self} />
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Store
+          <select name="store_id" required defaultValue={me.home_store_id ?? stores[0]?.id} className="field min-h-12 text-base">
+            {stores
+              .filter((s) => s.active)
+              .map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Day
+          <input type="date" name="date" required defaultValue={today} max={today} className="field min-h-12 text-base" />
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Started
+            <input type="time" name="in_time" required className="field min-h-12 text-base" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Finished
+            <input type="time" name="out_time" required className="field min-h-12 text-base" />
+          </label>
+        </div>
+        <button className="btn-primary min-h-12 text-base">Add shift</button>
+      </form>
+    </details>
+  );
+
   return (
     <>
-      <h1 className="font-heading text-2xl font-bold">{manager ? "Timesheets" : "My hours"}</h1>
+      <h1 className="font-heading text-[28px] font-bold">{manager ? "Timesheets" : "My hours"}</h1>
       <Notice msg={msg} error={error} />
 
-      <nav className="flex items-center justify-between">
-        <Link href={`/timesheet?week=${prevWeek}`} className="btn-ghost">← Prev</Link>
+      <nav className="card flex items-center justify-between px-1 py-1">
+        <Link href={`/timesheet?week=${prevWeek}`} className="btn-ghost flex items-center text-ink" aria-label="Previous week">
+          <ChevronLeft size={20} aria-hidden />
+        </Link>
         <span className="font-semibold">Week of {formatDay(businessDate(start))}</span>
-        {isCurrent ? <span className="w-16" /> : <Link href={`/timesheet?week=${nextWeek}`} className="btn-ghost">Next →</Link>}
+        {isCurrent ? (
+          <span className="w-11" />
+        ) : (
+          <Link href={`/timesheet?week=${nextWeek}`} className="btn-ghost flex items-center text-ink" aria-label="Next week">
+            <ChevronRight size={20} aria-hidden />
+          </Link>
+        )}
       </nav>
 
-      {pendingForMe.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-heading text-lg font-bold">Time fixes to approve</h2>
-          {pendingForMe.map((f) => (
-            <div key={f.id} className="rounded-xl border-2 border-accent px-4 py-3">
-              <p className="font-semibold">
-                {empName.get(f.user_id) ?? "Employee"} · {storeName.get(f.store_id) ?? "Store"}
-              </p>
-              <p>
-                {fieldLabel[f.field]} → {formatDay(f.requested_time)} {formatTime(f.requested_time)}
-              </p>
-              <p className="text-sm text-muted">“{f.reason}”</p>
-              <form action={decidePunchFix} className="mt-2 grid grid-cols-2 gap-2">
-                <input type="hidden" name="fix_id" value={f.id} />
-                <input type="hidden" name="back" value={self} />
-                <button name="decision" value="approve" className="btn-primary">Approve</button>
-                <button name="decision" value="reject" className="btn-secondary">Reject</button>
-              </form>
-            </div>
-          ))}
-        </section>
-      )}
+      {!manager && <p className="-mt-2 text-sm text-muted">Forgot to clock in or out? Fix it here. No need to ask anyone.</p>}
 
       {people.length === 0 && <p className="text-muted">No shifts this week.</p>}
       {people.map((uid) => {
@@ -173,26 +237,27 @@ export default async function TimesheetPage({
         const longCount = list.filter((e) => isLongShift(e, now)).length;
         const mine = uid === me.id;
         const body = (
-          <ul className="mt-2 flex flex-col gap-2">
+          <ul className="divide-y divide-[#f0f1f4]">
             {list.map((e) => (
               <EntryRow key={e.id} e={e} mine={mine} />
             ))}
+            {list.length === 0 && <li className="py-3 text-muted">No shifts this week.</li>}
           </ul>
         );
         return manager ? (
-          <details key={uid} open={mine && people.length === 1} className="rounded-xl border-2 border-line px-4 py-3">
-            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2">
+          <details key={uid} open={mine && people.length === 1} className="card px-4 py-1">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
               <span className="font-semibold">
                 {mine ? "You" : (empName.get(uid) ?? "Employee")}
-                {longCount > 0 && <span className="ml-2 text-sm text-warn">{longCount} over 14 h</span>}
+                {longCount > 0 && <span className="ml-2 text-sm text-amber">{longCount} over 12 h</span>}
               </span>
               <span className="font-heading font-bold tabular-nums">{total.toFixed(1)} h</span>
             </summary>
             {body}
           </details>
         ) : (
-          <section key={uid}>
-            <p className="flex justify-between font-semibold">
+          <section key={uid} className="card px-4 py-2">
+            <p className="flex justify-between py-2 font-semibold">
               <span>Total this week</span>
               <span className="font-heading tabular-nums">{total.toFixed(1)} h</span>
             </p>
@@ -200,6 +265,8 @@ export default async function TimesheetPage({
           </section>
         );
       })}
+
+      {AddMissed}
     </>
   );
 }

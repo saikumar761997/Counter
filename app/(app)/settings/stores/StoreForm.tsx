@@ -41,7 +41,7 @@ export function StoreForm({ store }: { store?: Store }) {
         <input name="address" defaultValue={store?.address ?? ""} className="field" />
       </label>
 
-      <fieldset className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
+      <fieldset className="flex flex-col gap-2 card p-4">
         <legend className="px-1 text-sm font-medium">Location (for clock-in)</legend>
         <button type="button" onClick={useMyLocation} className="btn-secondary">
           Use my current location
@@ -61,7 +61,7 @@ export function StoreForm({ store }: { store?: Store }) {
         <span className="text-sm font-medium">Over/short tolerance ($)</span>
         <input name="tolerance" defaultValue={tol} className="field" inputMode="decimal" />
       </label>
-      <fieldset className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
+      <fieldset className="flex flex-col gap-2 card p-4">
         <legend className="px-1 text-sm font-medium">Change safe: dollars in one roll or bundle</legend>
         <div className="grid grid-cols-2 gap-2">
           {CHANGE_SAFE.map((d) => (

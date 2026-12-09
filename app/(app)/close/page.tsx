@@ -23,7 +23,7 @@ export default async function CloseTab() {
   const list = at ? active.filter((s) => s.id === at) : [...active].sort((a, b) => Number(b.id === me.home_store_id) - Number(a.id === me.home_store_id));
   return (
     <>
-      <h1 className="font-heading text-2xl font-bold">Close</h1>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">Close</h1>
       {!at && <p className="text-muted">You&apos;re not clocked in. Starting a close clocks you in at that store.</p>}
       <div className="flex flex-col gap-3">
         {list.map((s, i) => {

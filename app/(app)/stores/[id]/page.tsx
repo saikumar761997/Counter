@@ -102,8 +102,8 @@ export default async function StoreDetailPage({
 
   return (
     <>
-      <Link href="/tonight" className="text-sm text-accent">← Tonight</Link>
-      <h1 className="font-heading text-2xl font-bold">
+      <Link href="/now" className="text-sm font-semibold text-muted">← Now</Link>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">
         {store.number ? `#${store.number} ` : ""}
         {store.name}
         <span className="block text-base font-normal text-muted">Tolerance ±{formatCents(store.tolerance_cents)}</span>
@@ -126,13 +126,23 @@ export default async function StoreDetailPage({
             (new Date(p.activated_at as string).getTime() > new Date(c.shift_started_at).getTime() &&
               new Date(p.activated_at as string).getTime() <= end),
         );
-        const tone = c.status === "draft" ? "border-line" : c.balanced ? "border-ok" : "border-warn";
+        const pill =
+          c.status === "draft"
+            ? "bg-[#eef4ff] text-accent"
+            : c.balanced
+              ? "bg-[#ecfdf3] text-ok"
+              : "bg-[#fef3f2] text-[#d92d20]";
+        const pillText = c.status === "draft" ? "In progress" : c.balanced ? "Balanced" : "Check";
         return (
-          <article key={c.id} className={`flex flex-col gap-3 rounded-2xl border-4 p-4 ${tone}`}>
+          <article key={c.id} className="card flex flex-col gap-3 p-4">
             <header className="flex items-start justify-between gap-2">
               <div>
-                <p className="font-heading text-lg font-bold">
+                <p className="flex items-center gap-2 font-heading text-lg font-bold">
                   {new Date(`${c.business_date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}
+                  <span className={`pill ${pill}`}>
+                    <span className="size-1.5 rounded-full bg-current" />
+                    {pillText}
+                  </span>
                 </p>
                 <p className="text-sm text-muted">
                   {c.status === "draft"
@@ -143,7 +153,7 @@ export default async function StoreDetailPage({
                   <p className="text-sm text-muted">On shift: {who.map((p) => name.get(p.user_id as string) ?? "—").join(", ")}</p>
                 )}
               </div>
-              <Link href={`/close/${c.id}/review`} className="btn-ghost shrink-0 border-2 border-line text-sm">
+              <Link href={`/close/${c.id}/review`} className="btn-secondary min-h-11 shrink-0 px-3 text-sm">
                 Open
               </Link>
             </header>
@@ -189,8 +199,8 @@ export default async function StoreDetailPage({
             {cf.length > 0 && (
               <ul className="flex flex-col gap-2">
                 {cf.map((f) => (
-                  <li key={f.id as string} className={`rounded-xl px-3 py-2 text-sm ${f.status === "open" ? "bg-warn/10" : "bg-line/60"}`}>
-                    <p className={f.status === "open" ? "font-medium text-warn" : "text-muted line-through"}>{f.message as string}</p>
+                  <li key={f.id as string} className={`rounded-xl px-3 py-2 text-sm ${f.status === "open" ? "bg-[#fffaeb]" : "bg-canvas"}`}>
+                    <p className={f.status === "open" ? "font-medium text-[#93370d]" : "text-muted line-through"}>{f.message as string}</p>
                     {f.status === "resolved" && (
                       <p className="text-muted">
                         Resolved by {name.get(f.resolved_by as string) ?? "—"}: {f.resolution_note as string}
@@ -200,8 +210,8 @@ export default async function StoreDetailPage({
                       <form action={resolveFlag} className="mt-2 flex gap-2">
                         <input type="hidden" name="store_id" value={id} />
                         <input type="hidden" name="flag_id" value={f.id as string} />
-                        <input name="note" required placeholder="What did you find?" className="min-h-11 flex-1 rounded-lg border-2 border-line px-3" />
-                        <button className="btn-ghost border-2 border-ok text-ok">Mark resolved</button>
+                        <input name="note" required placeholder="What did you find?" className="min-h-11 flex-1 rounded-lg border border-[#d0d5dd] bg-white px-3" />
+                        <button className="btn-secondary min-h-11 px-3 text-ok">Mark resolved</button>
                       </form>
                     )}
                   </li>
@@ -209,7 +219,7 @@ export default async function StoreDetailPage({
               </ul>
             )}
 
-            {c.note && <p className="rounded-xl bg-line/60 px-3 py-2 text-sm">Note: {c.note}</p>}
+            {c.note && <p className="rounded-xl bg-canvas px-3 py-2 text-sm">Note: {c.note}</p>}
 
             {pics.length > 0 && (
               <div className="flex gap-2 overflow-x-auto">

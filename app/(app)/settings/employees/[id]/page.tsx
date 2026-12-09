@@ -50,9 +50,9 @@ export default async function EmployeePage({
 
   return (
     <>
-      <Link href="/settings/employees" className="text-sm text-accent">← Employees</Link>
+      <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
       <div>
-        <h1 className="font-heading text-2xl font-bold">{emp.full_name}</h1>
+        <h1 className="font-heading text-[28px] leading-tight font-bold">{emp.full_name}</h1>
         <p className="text-muted">
           {emp.active ? ROLE_LABEL[emp.role] : "Deactivated"} · {login}
         </p>
@@ -82,8 +82,8 @@ export default async function EmployeePage({
             <button className="btn-primary">Save</button>
           </form>
 
-          <section className="flex flex-col gap-3 rounded-xl border-2 border-line p-4">
-            <h2 className="font-heading text-lg font-bold">Cover one shift</h2>
+          <section className="flex flex-col gap-3 card p-4">
+            <h2 className="section-title">Cover one shift</h2>
             {covers.map((c) => (
               <form key={c.id} action={endCover} className="flex items-center justify-between gap-2">
                 <input type="hidden" name="id" value={emp.id} />
@@ -112,15 +112,15 @@ export default async function EmployeePage({
             </form>
           </section>
 
-          <section className="flex flex-col gap-3 rounded-xl border-2 border-line p-4">
-            <h2 className="font-heading text-lg font-bold">Account</h2>
+          <section className="flex flex-col gap-3 card p-4">
+            <h2 className="section-title">Account</h2>
             <p className="text-sm text-muted">Sign-in: {login}</p>
             <ResetPin id={emp.id} />
             <form action={setEmployeeActive}>
             <input type="hidden" name="id" value={emp.id} />
             <input type="hidden" name="active" value={emp.active ? "false" : "true"} />
             <button
-              className={`flex min-h-12 w-full items-center justify-center rounded-xl border-2 font-semibold ${emp.active ? "border-warn text-warn" : "border-ok text-ok"}`}
+              className={`flex min-h-12 w-full items-center justify-center rounded-2xl border bg-white font-semibold ${emp.active ? "border-warn text-warn" : "border-ok text-ok"}`}
             >
               {emp.active ? "Deactivate now" : "Reactivate"}
             </button>

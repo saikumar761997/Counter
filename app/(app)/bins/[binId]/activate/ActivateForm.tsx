@@ -38,11 +38,11 @@ export function ActivateForm({
       {hasOldPack && (
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-1 text-sm font-medium">The pack in this bin now is…</legend>
-          <label className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-line px-4">
+          <label className="flex min-h-12 items-center gap-3 card px-4">
             <input type="radio" name="old_pack" value="finished" defaultChecked className="size-6 accent-accent" />
             Sold out (pack finished)
           </label>
-          <label className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-line px-4">
+          <label className="flex min-h-12 items-center gap-3 card px-4">
             <input type="radio" name="old_pack" value="removed" className="size-6 accent-accent" />
             Pulled with tickets left
           </label>
@@ -62,7 +62,7 @@ export function ActivateForm({
               type="button"
               key={p}
               onClick={() => pickPrice(p)}
-              className={`min-h-12 rounded-xl border-2 text-lg font-semibold ${price === p ? "border-accent bg-accent text-white" : "border-line"}`}
+              className={`min-h-12 rounded-2xl border bg-white text-lg font-semibold ${price === p ? "border-accent bg-accent text-white" : "border-line"}`}
             >
               ${p}
             </button>

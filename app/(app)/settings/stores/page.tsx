@@ -13,13 +13,13 @@ export default async function StoresPage({ searchParams }: { searchParams: SP })
 
   return (
     <>
-      <Link href="/settings" className="text-sm text-accent">← Settings</Link>
-      <h1 className="font-heading text-2xl font-bold">Stores</h1>
+      <Link href="/settings" className="text-sm font-semibold text-muted">← Settings</Link>
+      <h1 className="font-heading text-[28px] leading-tight font-bold">Stores</h1>
       <Notice msg={msg} error={error} />
       <ul className="flex flex-col gap-2">
         {stores.map((s) => (
           <li key={s.id}>
-            <Link href={`/settings/stores/${s.id}`} className="flex min-h-14 items-center justify-between rounded-xl border-2 border-line px-4">
+            <Link href={`/settings/stores/${s.id}`} className="flex min-h-14 items-center justify-between card px-4">
               <span className="font-semibold">
                 {s.number ? `#${s.number} ` : ""}
                 {s.name}
@@ -33,7 +33,7 @@ export default async function StoresPage({ searchParams }: { searchParams: SP })
         {stores.length === 0 && <li className="text-muted">No stores yet.</li>}
       </ul>
       {me.role === "owner" && (
-        <details className="rounded-xl border-2 border-line p-4">
+        <details className="card p-4">
           <summary className="min-h-11 cursor-pointer font-semibold text-accent">+ Add a store</summary>
           <div className="pt-4">
             <StoreForm />

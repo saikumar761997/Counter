@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
 import { listEmployees, listStores } from "@/lib/data";
 import { ROLE_LABEL } from "@/lib/roles";
+import { avatarColors, initials } from "@/lib/now";
 import { Notice, type SP } from "@/components/ui/Notice";
 
 export default async function EmployeesPage({ searchParams }: { searchParams: SP }) {
@@ -12,20 +13,31 @@ export default async function EmployeesPage({ searchParams }: { searchParams: SP
 
   return (
     <>
-      <h1 className="font-heading text-2xl font-bold">Employees</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="font-heading text-[28px] leading-tight font-bold">People</h1>
+        <Link href="/timesheet" className="text-[13px] font-semibold text-muted">Timesheets</Link>
+      </div>
       <Notice msg={msg} error={error} />
       <Link href="/settings/employees/new" className="btn-primary">+ Add employee</Link>
-      <ul className="flex flex-col gap-2">
+      <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
         {employees.map((e) => (
           <li key={e.id}>
             <Link
               href={`/settings/employees/${e.id}`}
-              className={`flex min-h-14 items-center justify-between rounded-xl border-2 border-line px-4 ${e.active ? "" : "opacity-50"}`}
+              className={`flex min-h-16 items-center gap-3 px-4 active:bg-canvas ${e.active ? "" : "opacity-50"}`}
             >
-              <span className="font-semibold">{e.full_name}</span>
-              <span className="text-sm text-muted">
+              <span
+                className="grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-semibold"
+                style={{ background: avatarColors(e.id).bg, color: avatarColors(e.id).fg }}
+              >
+                {initials(e.full_name)}
+              </span>
+              <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{e.full_name}</span>
+              <span className="block text-[13px] text-muted">
                 {e.active ? ROLE_LABEL[e.role] : "Deactivated"}
                 {e.home_store_id && storeName.has(e.home_store_id) ? ` · ${storeName.get(e.home_store_id)}` : ""}
+              </span>
               </span>
             </Link>
           </li>
