@@ -22,9 +22,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="mx-auto flex min-h-dvh max-w-md flex-col">
       <header className="flex items-center justify-between border-b border-line px-5 py-3">
         <span className="font-heading text-xl font-bold">Counter</span>
-        <div className="flex items-center gap-3 text-sm">
-          <span>
-            {me.full_name} · {ROLE_LABEL[me.role]}
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-right leading-tight">
+            {me.full_name.split(" ")[0]}
+            <span className="block text-xs text-muted">{ROLE_LABEL[me.role]}</span>
           </span>
           <form action={signOut}>
             <button className="btn-ghost">Sign out</button>

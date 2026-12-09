@@ -30,15 +30,14 @@ test("cashier closes the Dec 7 shift and sees lottery short $30", async ({ page 
   }
   await page.getByRole("button", { name: /Close my shift|Continue close/ }).click();
 
+  // A rerun continues the open draft wherever it stopped; start from step 1.
+  await page.waitForURL(/\/close\/[^/]+\/[a-z]+/);
+  if (!page.url().endsWith("/pos")) await page.goto(page.url().replace(/\/[a-z]+(\?.*)?$/, "/pos"));
+
   // 1. Till report
   await expect(page.getByRole("heading", { name: "Till report" })).toBeVisible();
-  await page.getByLabel("Scratch lottery sales").fill("218.00");
-  await page.getByLabel("Online lotto sales").fill("102.00");
-  await page.getByLabel("Lottery payouts").fill("30.00");
-  await page.getByLabel("Cash sales").fill("674.78");
-  await page.getByLabel("Beginning till balance").fill("166.65");
-  await page.getByLabel("Online sales", { exact: true }).fill("102.00");
-  await page.getByLabel("Cashes paid").fill("30.00");
+  const money = { pos_scratch: "218.00", pos_online: "102.00", pos_payouts: "30.00", pos_cash_sales: "674.78", begin_till: "166.65", terminal_online: "102.00", terminal_payouts: "30.00" };
+  for (const [name, v] of Object.entries(money)) await page.locator(`input[name="${name}"]`).fill(v);
   await next(page);
 
   // 2. Bins: only the ones that sold
@@ -56,12 +55,12 @@ test("cashier closes the Dec 7 shift and sees lottery short $30", async ({ page 
   // Change safe counts from the paper sheet (rolls/bundles).
   for (const [k, v] of Object.entries({ "1c": 0, "5c": 5, "10c": 5, "25c": 10, "1": 0, "5": 3, "10": 2 }))
     await page.locator(`input[name="cs_${k}"]`).fill(String(v));
-  await page.getByLabel("Cash counted in drawer").fill("324.43");
+  await page.locator('input[name="counted_drawer"]').fill("324.43");
   await next(page);
 
   // 4. Cartons
   await expect(page.getByRole("heading", { name: "Cartons" })).toBeVisible();
-  for (const input of await page.getByLabel("Left now").all()) await input.fill("1");
+  for (const input of await page.locator('input[name^="remaining_"]').all()) await input.fill("1");
   await next(page);
 
   // 5. Closing checklist
@@ -73,8 +72,9 @@ test("cashier closes the Dec 7 shift and sees lottery short $30", async ({ page 
   await expect(page.getByRole("heading", { name: "Photos" })).toBeVisible();
   await next(page);
 
-  await expect(page.getByText("Lottery short $30.00")).toBeVisible();
-  await expect(page.getByText(/bin 25/i).first()).toBeVisible();
+  await expect(page.getByText("Lottery short $30.00 — check bins 8 and 25", { exact: true })).toBeVisible();
+  await expect(page.getByText(/bins? 8 and 25/i).first()).toBeVisible();
+  await page.screenshot({ path: "test-results/result.png", fullPage: true });
 
   if (process.env.E2E_SUBMIT === "1") {
     await page.getByRole("textbox").fill("Bin 8 went up a ticket, recounted. Short $30, probably a missed $30 ticket.");

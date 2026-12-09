@@ -134,7 +134,6 @@ export default async function TimesheetPage({
 
   return (
     <>
-      <Link href="/" className="btn-ghost -ml-3 self-start">← Home</Link>
       <h1 className="font-heading text-2xl font-bold">{manager ? "Timesheets" : "My hours"}</h1>
       <Notice msg={msg} error={error} />
 

@@ -12,7 +12,6 @@ export default async function EmployeesPage({ searchParams }: { searchParams: SP
 
   return (
     <>
-      <Link href="/settings" className="text-sm text-accent">← Settings</Link>
       <h1 className="font-heading text-2xl font-bold">Employees</h1>
       <Notice msg={msg} error={error} />
       <Link href="/settings/employees/new" className="btn-primary">+ Add employee</Link>

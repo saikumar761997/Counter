@@ -9,5 +9,5 @@ export default defineConfig({
     baseURL: process.env.BASE_URL ?? "http://localhost:3000",
     trace: "off",
   },
-  projects: [{ name: "iphone", use: { ...devices["iPhone 13"] } }],
+  projects: [{ name: "android", use: { ...devices["Pixel 7"] } }],
 });
