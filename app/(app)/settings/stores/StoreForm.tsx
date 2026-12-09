@@ -57,6 +57,25 @@ export function StoreForm({ store }: { store?: Store }) {
         </label>
       </fieldset>
 
+      <fieldset className="flex flex-col gap-3 card p-4">
+        <legend className="px-1 text-sm font-medium">Opening time</legend>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm">Store opens at (leave empty if open 24 hours)</span>
+          <input type="time" name="opens_at" defaultValue={store?.opens_at?.slice(0, 5) ?? ""} className="field text-base" />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm">Tell me if nobody has clocked in</span>
+          <select name="open_alert_minutes" defaultValue={store?.open_alert_minutes?.toString() ?? ""} className="field text-base">
+            <option value="">Never (off)</option>
+            <option value="30">30 minutes after opening</option>
+            <option value="60">1 hour after opening</option>
+            <option value="120">2 hours after opening</option>
+            <option value="180">3 hours after opening</option>
+          </select>
+        </label>
+        <p className="text-xs text-muted">Shows on your Now screen only. It names the store, never the person.</p>
+      </fieldset>
+
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium">Over/short tolerance ($)</span>
         <input name="tolerance" defaultValue={tol} className="field" inputMode="decimal" />

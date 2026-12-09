@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { almostOut, buildNeeds, dayBefore, duration, nowDates, shortName } from "@/lib/now";
+import { almostOut, buildNeeds, dayBefore, duration, notOpened, nowDates, shortName } from "@/lib/now";
 
 const fmt = (iso: string) => iso.slice(11, 16);
 const base = {
@@ -106,5 +106,26 @@ describe("needs you", () => {
     expect(items.map((i) => i.title)).toEqual(["Low cartons · Dunbarton", "Empty scratch bin · Derry", "Time edited · Derry"]);
     expect(items[0].detail).toBe("Marlboro Red 3 · Newport 4");
     expect(items[2].detail).toBe("Kim T. moved 2026-12-08 by 2h 30m");
+  });
+});
+
+describe("store hasn't opened", () => {
+  const store = { opens_at: "06:00:00", open_alert_minutes: 60 };
+  // 7:30 AM New York on Dec 9 = 12:30 UTC
+  const at730 = new Date("2026-12-09T12:30:00Z");
+  it("shows after opening + the owner's delay when nobody clocked in", () => {
+    expect(notOpened(at730, store, [])).toBe(true);
+    expect(notOpened(at730, store, ["2026-12-08T22:00:00Z"])).toBe(true); // last night does not count
+  });
+  it("stays quiet before the delay, once someone clocks in, when off, or late in the day", () => {
+    expect(notOpened(new Date("2026-12-09T11:30:00Z"), store, [])).toBe(false); // 6:30 AM
+    expect(notOpened(at730, store, ["2026-12-09T11:20:00Z"])).toBe(false); // in at 6:20
+    expect(notOpened(at730, store, ["2026-12-09T10:10:00Z"])).toBe(false); // in early, 5:10
+    expect(notOpened(at730, { opens_at: "06:00:00", open_alert_minutes: null }, [])).toBe(false);
+    expect(notOpened(new Date("2026-12-09T20:00:00Z"), store, [])).toBe(false); // 3 PM
+  });
+  it("reads as a store notice", () => {
+    const items = buildNeeds({ ...base, now: at730, notOpenedStores: [{ store_id: "s2", opens_at: "06:00:00" }] });
+    expect(items[0]).toMatchObject({ kind: "open", title: "Dunbarton hasn't opened yet", detail: "Opens 6:00 AM · nobody clocked in" });
   });
 });

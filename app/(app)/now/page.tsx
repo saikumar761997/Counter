@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   ListChecks,
+  DoorClosed,
   Moon,
   Ticket,
   UserPen,
@@ -27,6 +28,7 @@ import {
   duration,
   greeting,
   initials,
+  notOpened,
   nowDates,
   shortName,
   type NeedClose,
@@ -54,6 +56,7 @@ const ICON: Record<NeedItem["kind"], LucideIcon> = {
   long: Clock,
   stock: Boxes,
   edit: UserPen,
+  open: DoorClosed,
 };
 
 function NeedsList({ items, self }: { items: NeedItem[]; self: string }) {
@@ -272,6 +275,16 @@ export default async function NowPage({
     lowCartons: cartons.filter((c) => c.remaining <= LOW_CARTONS),
     emptyBins,
     edits,
+    notOpenedStores: stores
+      // Someone still clocked in from earlier counts as open.
+      .filter((s) =>
+        notOpened(
+          now,
+          s,
+          entries.filter((e) => e.store_id === s.id).map((e) => (e.clock_out ? e.clock_in : now.toISOString())),
+        ),
+      )
+      .map((s) => ({ store_id: s.id, opens_at: s.opens_at! })),
     formatTime,
     formatDay,
     money: formatCents,

@@ -12,6 +12,10 @@ export type Store = {
   geofence_m: number;
   tolerance_cents: number;
   change_safe_units: Record<string, number>;
+  /** "06:00:00" local; null = open 24 hours or not set. */
+  opens_at: string | null;
+  /** Minutes after opening to tell the owner nobody clocked in; null = off. */
+  open_alert_minutes: number | null;
   active: boolean;
 };
 
@@ -36,7 +40,7 @@ export type CoverGrant = {
   ended_at: string | null;
 };
 
-const STORE_COLS = "id, number, name, address, lat, lng, geofence_m, tolerance_cents, change_safe_units, active";
+const STORE_COLS = "id, number, name, address, lat, lng, geofence_m, tolerance_cents, change_safe_units, opens_at, open_alert_minutes, active";
 const EMP_COLS = "id, full_name, email, phone, role, active, home_store_id";
 
 /** Stores the caller can see (RLS decides). */

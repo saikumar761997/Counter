@@ -44,7 +44,16 @@ export async function saveStore(form: FormData) {
     units[d.key] = v;
   }
 
+  const opensAt = str(form, "opens_at");
+  if (opensAt && !/^\d{1,2}:\d{2}$/.test(opensAt)) back(path, { error: "Enter the opening time like 6:00 AM." });
+  const alertRaw = str(form, "open_alert_minutes");
+  const alertMinutes = alertRaw ? Number(alertRaw) : null;
+  if (alertMinutes !== null && ![30, 60, 120, 180].includes(alertMinutes)) back(path, { error: "Pick when to be told." });
+  if (alertMinutes !== null && !opensAt) back(path, { error: "Set the opening time first, or turn the notice off." });
+
   const row = {
+    opens_at: opensAt || null,
+    open_alert_minutes: alertMinutes,
     change_safe_units: units,
     name,
     number: str(form, "number") || null,
