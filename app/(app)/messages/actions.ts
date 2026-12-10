@@ -18,6 +18,7 @@ function go(path: string, params?: Record<string, string>): never {
 function refresh() {
   revalidatePath("/now");
   revalidatePath("/messages");
+  revalidatePath("/stores", "layout");
 }
 
 /** Called from the Message owner box after any photos are uploaded. */

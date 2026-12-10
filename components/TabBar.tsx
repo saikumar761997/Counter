@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, CircleCheck, Clock, Ellipsis, House, Inbox, Store, Users, type LucideIcon } from "lucide-react";
+import { Banknote, Boxes, CircleCheck, Clock, Ellipsis, House, Inbox, Store, Users, type LucideIcon } from "lucide-react";
 
-const ICONS: Record<string, LucideIcon> = { home: House, close: CircleCheck, hours: Clock, stores: Store, stock: Boxes, people: Users, more: Ellipsis, requests: Inbox };
+const ICONS: Record<string, LucideIcon> = { home: House, close: CircleCheck, hours: Clock, stores: Store, stock: Boxes, people: Users, more: Ellipsis, requests: Inbox, pay: Banknote };
 export type Tab = { href: string; label: string; icon: keyof typeof ICONS | string; match: string[] };
 
 export function TabBar({ tabs }: { tabs: Tab[] }) {

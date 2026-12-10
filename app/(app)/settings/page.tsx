@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { Boxes, ChevronRight, Clock, History, ListChecks, Package, Store, Users, type LucideIcon } from "lucide-react";
+import { Boxes, CalendarDays, ChevronRight, Clock, History, ListChecks, Package, ShoppingBasket, Store, Users, type LucideIcon } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 
 const ITEMS: [string, string, LucideIcon][] = [
-  ["/settings/stores", "Stores", Store],
   ["/settings/employees", "People", Users],
+  ["/settings/employees/shifts", "Schedule, all stores", CalendarDays],
+  ["/stock", "Stock", ShoppingBasket],
   ["/timesheet", "Timesheets", Clock],
+  ["/settings/stores", "Add or edit stores", Store],
   ["/bins", "Scratch bins", Boxes],
   ["/settings/cartons", "Carton brands", Package],
   ["/settings/checklists", "Checklists", ListChecks],

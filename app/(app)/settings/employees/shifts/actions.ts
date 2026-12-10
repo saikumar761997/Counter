@@ -12,7 +12,16 @@ const TIME = /^\d{1,2}:\d{2}$/;
 function str(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
 }
+/** A store page can ask to come back to itself after a schedule change. */
+function dest(form: FormData): string {
+  const to = str(form, "back");
+  return /^\/stores\/[0-9a-f-]+$/.test(to.split("?")[0]) ? to : "/settings/employees/shifts";
+}
 function back(params: Record<string, string>, path = "/settings/employees/shifts"): never {
+  if (path.includes("?")) {
+    const [base, q] = path.split("?");
+    redirect(`${base}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(q)), ...params }).toString()}`);
+  }
   redirect(`${path}?${new URLSearchParams(params).toString()}`);
 }
 
@@ -70,7 +79,7 @@ export async function putOn(form: FormData) {
     const { error } = await c.supabase
       .from("shift_assignments")
       .upsert({ org_id: c.me.org_id, shift_id: c.shift.id, user_id: userId, weekday: wd }, { onConflict: "shift_id,user_id,weekday", ignoreDuplicates: true });
-    if (error) back({ day, error: error.message });
+    if (error) back({ day, error: error.message }, dest(form));
     await c.supabase.from("shift_changes").delete().eq("shift_id", c.shift.id).eq("user_id", userId).eq("day", day);
   } else {
     const { data: weekly } = await c.supabase
@@ -86,7 +95,7 @@ export async function putOn(form: FormData) {
       const { error } = await c.supabase
         .from("shift_changes")
         .upsert({ org_id: c.me.org_id, shift_id: c.shift.id, user_id: userId, day, kind: "add", created_by: c.me.id }, { onConflict: "shift_id,user_id,day" });
-      if (error) back({ day, error: error.message });
+      if (error) back({ day, error: error.message }, dest(form));
     }
   }
 
@@ -102,7 +111,8 @@ export async function putOn(form: FormData) {
     if (!has) await c.supabase.from("store_access").insert({ org_id: c.me.org_id, user_id: userId, store_id: c.shift.store_id, kind: "allowed" });
   }
   revalidatePath("/settings/employees", "layout");
-  back({ day, msg: `${c.emp.full_name.split(" ")[0]} is on ${c.shift.name.toLowerCase()}${repeat === "week" ? " every week" : ""}.` });
+  revalidatePath("/stores", "layout");
+  back({ day, msg: `${c.emp.full_name.split(" ")[0]} is on ${c.shift.name.toLowerCase()}${repeat === "week" ? " every week" : ""}.`  }, dest(form));
 }
 
 export async function takeOff(form: FormData) {
@@ -112,7 +122,8 @@ export async function takeOff(form: FormData) {
   const c = await check(str(form, "shift_id"), userId, day);
   await takeOffInner(c, userId, day, repeat);
   revalidatePath("/settings/employees", "layout");
-  back({ day, msg: `${c.emp.full_name.split(" ")[0]} is off ${c.shift.name.toLowerCase()}${repeat === "week" ? " every week" : ""}.` });
+  revalidatePath("/stores", "layout");
+  back({ day, msg: `${c.emp.full_name.split(" ")[0]} is off ${c.shift.name.toLowerCase()}${repeat === "week" ? " every week" : ""}.`  }, dest(form));
 }
 
 export async function addLeave(form: FormData) {
@@ -121,16 +132,17 @@ export async function addLeave(form: FormData) {
   const userId = str(form, "user_id");
   const first = str(form, "first_day");
   const last = str(form, "last_day") || first;
-  if (!DAY.test(first) || !DAY.test(last) || last < first) back({ day, error: "Pick the first and last day of leave." });
+  if (!DAY.test(first) || !DAY.test(last) || last < first) back({ day, error: "Pick the first and last day of leave." }, dest(form));
   const emp = await getEmployee(userId);
-  if (!emp) back({ day, error: "Pick who's on leave." });
+  if (!emp) back({ day, error: "Pick who's on leave." }, dest(form));
   const supabase = await createClient();
   const { error } = await supabase
     .from("staff_leave")
     .insert({ org_id: me.org_id, user_id: userId, first_day: first, last_day: last, note: str(form, "note") || null, created_by: me.id });
-  if (error) back({ day, error: error.message });
+  if (error) back({ day, error: error.message }, dest(form));
   revalidatePath("/settings/employees", "layout");
-  back({ day: DAY.test(day) ? day : first, msg: `${emp.full_name.split(" ")[0]} is on leave. Their shifts show as gaps.` });
+  revalidatePath("/stores", "layout");
+  back({ day: DAY.test(day) ? day : first, msg: `${emp.full_name.split(" ")[0]} is on leave. Their shifts show as gaps.`  }, dest(form));
 }
 
 export async function removeLeave(form: FormData) {
@@ -138,16 +150,22 @@ export async function removeLeave(form: FormData) {
   const day = str(form, "day");
   const supabase = await createClient();
   const { error } = await supabase.from("staff_leave").delete().eq("id", str(form, "leave_id"));
-  if (error) back({ day, error: error.message });
+  if (error) back({ day, error: error.message }, dest(form));
   revalidatePath("/settings/employees", "layout");
+  revalidatePath("/stores", "layout");
   const to = str(form, "back");
   if (to.startsWith("/settings/employees/")) redirect(`${to}?msg=Leave+removed.`);
-  back({ day, msg: "Leave removed." });
+  back({ day, msg: "Leave removed." }, dest(form));
 }
 
 // ---------------------------------------------------------------- shift times per store
 
 const SETUP = "/settings/employees/shifts/setup";
+/** Opened from one store's Setup: stay on that store. */
+function setupBack(form: FormData): string {
+  const only = str(form, "only");
+  return /^[0-9a-f-]{36}$/.test(only) ? `${SETUP}?store=${only}` : SETUP;
+}
 
 export async function saveStoreShift(form: FormData) {
   const me = await requireProfile("manager");
@@ -157,26 +175,28 @@ export async function saveStoreShift(form: FormData) {
   const start = str(form, "start");
   const end = str(form, "end");
   const needed = Number(str(form, "needed") || "1");
-  if (!name) back({ error: "Give the shift a name, like Opening." }, SETUP);
-  if (!TIME.test(start) || !TIME.test(end) || start === end) back({ error: "Pick a start and end time." }, SETUP);
-  if (!(needed >= 1 && needed <= 5)) back({ error: "People needed is 1 to 5." }, SETUP);
+  if (!name) back({ error: "Give the shift a name, like Opening." }, setupBack(form));
+  if (!TIME.test(start) || !TIME.test(end) || start === end) back({ error: "Pick a start and end time." }, setupBack(form));
+  if (!(needed >= 1 && needed <= 5)) back({ error: "People needed is 1 to 5." }, setupBack(form));
   const managed = await listManagedStoreIds(me.id, me.role);
-  if (!managed.has(storeId)) back({ error: "You can't change that store." }, SETUP);
+  if (!managed.has(storeId)) back({ error: "You can't change that store." }, setupBack(form));
   const supabase = await createClient();
   const row = { name: name.slice(0, 30), starts_at: start, ends_at: end, needed };
   const { error } = id
     ? await supabase.from("store_shifts").update(row).eq("id", id)
     : await supabase.from("store_shifts").insert({ ...row, org_id: me.org_id, store_id: storeId, sort: Number(start.split(":")[0]) });
-  if (error) back({ error: error.message }, SETUP);
+  if (error) back({ error: error.message }, setupBack(form));
   revalidatePath("/settings/employees", "layout");
-  back({ msg: `Saved ${name}.` }, SETUP);
+  revalidatePath("/stores", "layout");
+  back({ msg: `Saved ${name}.` }, setupBack(form));
 }
 
 export async function removeStoreShift(form: FormData) {
   await requireProfile("manager");
   const supabase = await createClient();
   const { error } = await supabase.from("store_shifts").update({ active: false }).eq("id", str(form, "id"));
-  if (error) back({ error: error.message }, SETUP);
+  if (error) back({ error: error.message }, setupBack(form));
   revalidatePath("/settings/employees", "layout");
-  back({ msg: "Shift removed." }, SETUP);
+  revalidatePath("/stores", "layout");
+  back({ msg: "Shift removed." }, setupBack(form));
 }

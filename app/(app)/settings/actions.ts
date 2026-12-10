@@ -23,7 +23,7 @@ function num(form: FormData, key: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 function back(path: string, params: Record<string, string>): never {
-  redirect(`${path}?${new URLSearchParams(params).toString()}`);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${new URLSearchParams(params).toString()}`);
 }
 
 // ---------------------------------------------------------------- Stores

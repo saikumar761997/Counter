@@ -21,7 +21,7 @@ export type DayCandidate = {
 export type DayShift = { id: string; name: string; times: string; needed: number; gaps: number; people: DayPerson[]; candidates: DayCandidate[] };
 export type DayStore = { id: string; name: string; dot: string; bg: string; fg: string; gaps: number; shifts: DayShift[] };
 
-type Ctx = { day: string; dayLabel: string; weekdayName: string };
+type Ctx = { day: string; dayLabel: string; weekdayName: string; /** Where to land after a change (defaults to the Schedule page). */ back?: string };
 type Open =
   | { kind: "fill"; store: DayStore; shift: DayShift; replace?: DayPerson }
   | { kind: "confirm"; store: DayStore; shift: DayShift; who: DayCandidate; replace?: DayPerson }
@@ -41,9 +41,9 @@ function Avatar({ name, color, size = 28 }: { name: string; color: Color; size?:
   );
 }
 
-export function ScheduleDay({ day, dayLabel, weekdayName, stores }: Ctx & { stores: DayStore[] }) {
+export function ScheduleDay({ day, dayLabel, weekdayName, back, stores }: Ctx & { stores: DayStore[] }) {
   const [open, setOpen] = useState<Open | null>(null);
-  const ctx = { day, dayLabel, weekdayName };
+  const ctx = { day, dayLabel, weekdayName, back };
   const close = () => setOpen(null);
 
   return (
@@ -208,10 +208,11 @@ function Repeat({ weekdayName, dayLabel, value, onChange }: { weekdayName: strin
   );
 }
 
-function ConfirmSheet({ day, dayLabel, weekdayName, o, onDone }: Ctx & { o: Extract<Open, { kind: "confirm" }>; onDone: () => void }) {
+function ConfirmSheet({ day, dayLabel, weekdayName, back, o, onDone }: Ctx & { o: Extract<Open, { kind: "confirm" }>; onDone: () => void }) {
   const [repeat, setRepeat] = useState("day");
   return (
     <form action={putOn} onSubmit={() => setTimeout(onDone, 0)}>
+      {back && <input type="hidden" name="back" value={back} />}
       <input type="hidden" name="shift_id" value={o.shift.id} />
       <input type="hidden" name="user_id" value={o.who.id} />
       <input type="hidden" name="day" value={day} />
@@ -232,7 +233,7 @@ function ConfirmSheet({ day, dayLabel, weekdayName, o, onDone }: Ctx & { o: Extr
   );
 }
 
-function PersonSheet({ day, dayLabel, weekdayName, o, onSwap, onDone }: Ctx & { o: Extract<Open, { kind: "person" }>; onSwap: () => void; onDone: () => void }) {
+function PersonSheet({ day, dayLabel, weekdayName, back, o, onSwap, onDone }: Ctx & { o: Extract<Open, { kind: "person" }>; onSwap: () => void; onDone: () => void }) {
   const [mode, setMode] = useState<"menu" | "leave" | "off">("menu");
   const [repeat, setRepeat] = useState("day");
   const p = o.who;
@@ -253,6 +254,7 @@ function PersonSheet({ day, dayLabel, weekdayName, o, onSwap, onDone }: Ctx & { 
           {p.onLeave && p.leaveId ? (
             <li>
               <form action={removeLeave} onSubmit={() => setTimeout(onDone, 0)}>
+      {back && <input type="hidden" name="back" value={back} />}
                 <input type="hidden" name="leave_id" value={p.leaveId} />
                 <input type="hidden" name="day" value={day} />
                 <button className="w-full text-left">
@@ -292,6 +294,7 @@ function PersonSheet({ day, dayLabel, weekdayName, o, onSwap, onDone }: Ctx & { 
 
       {mode === "leave" && (
         <form action={addLeave} onSubmit={() => setTimeout(onDone, 0)} className="mt-3 flex flex-col gap-3">
+      {back && <input type="hidden" name="back" value={back} />}
           <input type="hidden" name="user_id" value={p.id} />
           <input type="hidden" name="day" value={day} />
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
@@ -315,6 +318,7 @@ function PersonSheet({ day, dayLabel, weekdayName, o, onSwap, onDone }: Ctx & { 
 
       {mode === "off" && (
         <form action={takeOff} onSubmit={() => setTimeout(onDone, 0)} className="mt-3 flex flex-col gap-3">
+      {back && <input type="hidden" name="back" value={back} />}
           <input type="hidden" name="shift_id" value={o.shift.id} />
           <input type="hidden" name="user_id" value={p.id} />
           <input type="hidden" name="day" value={day} />

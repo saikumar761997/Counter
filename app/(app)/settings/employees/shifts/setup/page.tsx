@@ -10,9 +10,9 @@ import { ShiftForm } from "./ShiftForm";
 
 type Row = { id: string; store_id: string; name: string; starts_at: string; ends_at: string; needed: number };
 
-export default async function ShiftSetupPage({ searchParams }: { searchParams: Promise<{ msg?: string; error?: string }> }) {
+export default async function ShiftSetupPage({ searchParams }: { searchParams: Promise<{ store?: string; msg?: string; error?: string }> }) {
   const me = await requireProfile("manager");
-  const { msg, error } = await searchParams;
+  const { store: only, msg, error } = await searchParams;
   const supabase = await createClient();
   const [allStores, managed, res] = await Promise.all([
     listStores(),
@@ -20,12 +20,16 @@ export default async function ShiftSetupPage({ searchParams }: { searchParams: P
     supabase.from("store_shifts").select("id, store_id, name, starts_at, ends_at, needed").eq("active", true).order("sort").order("starts_at"),
   ]);
   const rows = (res.data ?? []) as Row[];
-  const stores = sortStores(allStores.filter((s) => s.active && managed.has(s.id)));
+  const stores = sortStores(allStores.filter((s) => s.active && managed.has(s.id) && (!only || s.id === only)));
   const colors = storeColors(allStores);
 
   return (
     <>
-      <Link href="/settings/employees/shifts" className="text-sm font-semibold text-muted">← Schedule</Link>
+      {only ? (
+        <Link href={`/stores/${only}?tab=setup`} className="text-sm font-semibold text-muted">← Store</Link>
+      ) : (
+        <Link href="/settings/employees/shifts" className="text-sm font-semibold text-muted">← Schedule</Link>
+      )}
       <div>
         <h1 className="font-heading text-[28px] leading-tight font-bold">Shift times</h1>
         <p className="text-muted">Each store has its own shifts. Add overnight, or more than one person, where you need it.</p>
@@ -50,9 +54,10 @@ export default async function ShiftSetupPage({ searchParams }: { searchParams: P
                   </span>
                 </summary>
                 <div className="flex flex-col gap-2 pb-4">
-                  <ShiftForm storeId={s.id} shift={{ id: r.id, name: r.name, start: r.starts_at.slice(0, 5), end: r.ends_at.slice(0, 5), needed: r.needed }} />
+                  <ShiftForm storeId={s.id} only={!!only} shift={{ id: r.id, name: r.name, start: r.starts_at.slice(0, 5), end: r.ends_at.slice(0, 5), needed: r.needed }} />
                   <form action={removeStoreShift}>
                     <input type="hidden" name="id" value={r.id} />
+                    {only && <input type="hidden" name="only" value={s.id} />}
                     <button className="btn-ghost w-full text-warn">Remove {r.name}</button>
                   </form>
                 </div>
@@ -63,7 +68,7 @@ export default async function ShiftSetupPage({ searchParams }: { searchParams: P
                 + Add a shift
               </summary>
               <div className="pb-4">
-                <ShiftForm storeId={s.id} />
+                <ShiftForm storeId={s.id} only={!!only} />
               </div>
             </details>
           </section>
