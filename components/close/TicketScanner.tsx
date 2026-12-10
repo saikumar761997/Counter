@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { parseTicketBarcode, type TicketCode } from "@/lib/ticket-barcode";
 
+const stamp = () => Date.now();
+
 type Reader = typeof import("zxing-wasm/reader");
 let readerPromise: Promise<Reader> | null = null;
 
@@ -24,16 +26,21 @@ function loadReader(): Promise<Reader> {
  * Full-screen camera that reads the barcode on the back of the ticket hanging out of the bin.
  * That ticket is the next one to sell, so its number is exactly what the bin needs.
  */
-export type ScanFeedback = { ok: boolean; text: string; done?: boolean };
+export type ScanChoice = { id: string; label: string; sub?: string };
+/** done closes the camera; choose asks "which bin?" with one tap, without closing it. */
+export type ScanFeedback = { ok: boolean; text: string; done?: boolean; choose?: ScanChoice[] };
 
 export function TicketScanner({
   title,
   hint,
   onScan,
+  onChoose,
   onClose,
 }: {
   title: string;
   hint?: string;
+  /** Answer to a "which bin?" question: the picked option for the ticket that asked. */
+  onChoose?: (id: string, t: TicketCode) => ScanFeedback;
   /** Called for each new ticket. The camera stays open unless the answer says done. */
   onScan: (t: TicketCode) => ScanFeedback | Promise<ScanFeedback>;
   onClose: () => void;
@@ -52,6 +59,21 @@ export function TicketScanner({
   useEffect(() => {
     handler.current = onScan;
   }, [onScan]);
+  // A "which bin?" question on screen. New scans wait until it's answered or skipped.
+  const [pending, setPending] = useState<{ code: TicketCode; options: ScanChoice[] } | null>(null);
+  const asking = useRef(false);
+  useEffect(() => {
+    asking.current = pending !== null;
+  }, [pending]);
+
+  function choose(id: string) {
+    if (!pending || !onChoose) return;
+    const fb = onChoose(id, pending.code);
+    if ("vibrate" in navigator) navigator.vibrate?.(fb.ok ? [12, 40, 12] : [60]);
+    setFeedback({ ...fb, at: stamp() });
+    if (fb.ok) setSeen((s0) => new Set(s0).add(`${pending.code.game}-${pending.code.pack}-${pending.code.ticket}`));
+    setPending(null);
+  }
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -123,6 +145,7 @@ export function TicketScanner({
               if (
                 code &&
                 !stopped &&
+                !asking.current &&
                 (key !== last.code || Date.now() - last.at > 4000)
               ) {
                 last = { code: key, at: Date.now() };
@@ -131,6 +154,10 @@ export function TicketScanner({
                   navigator.vibrate?.(fb.ok ? [12, 40, 12] : [60]);
                 setFeedback({ ...fb, at: Date.now() });
                 if (fb.ok) setSeen((s0) => new Set(s0).add(key));
+                if (fb.choose?.length) {
+                  asking.current = true;
+                  setPending({ code, options: fb.choose });
+                }
                 if (fb.done) {
                   stopped = true;
                   return;
@@ -199,7 +226,30 @@ export function TicketScanner({
           )}
         </div>
       </div>
-      {feedback && (
+      {pending && (
+        <div className="relative mx-4 mb-3 flex max-h-[45dvh] flex-col gap-2 rounded-2xl bg-white p-3 text-ink">
+          <p className="px-1 font-semibold">
+            Ticket {String(pending.code.ticket).padStart(3, "0")} · which bin?
+          </p>
+          <div className="grid grid-cols-2 gap-2 overflow-y-auto">
+            {pending.options.map((o, i) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => choose(o.id)}
+                className={`flex min-h-14 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left ${i === 0 ? "border-ink" : "border-line"}`}
+              >
+                <span className="font-heading font-bold">{o.label}</span>
+                {o.sub && <span className="line-clamp-1 text-xs text-muted">{o.sub}</span>}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => setPending(null)} className="min-h-11 text-sm font-semibold text-muted">
+            Skip this ticket
+          </button>
+        </div>
+      )}
+      {feedback && !pending && (
         <div
           key={feedback.at}
           role="status"
