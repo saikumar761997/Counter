@@ -75,6 +75,8 @@ export async function addBins(form: FormData) {
   for (let n = from; n <= to; n++) rows.push({ org_id: me.org_id, store_id: storeId, bin_no: n });
   const { error } = await supabase.from("bins").upsert(rows, { onConflict: "store_id,bin_no", ignoreDuplicates: true });
   if (error) back(path, { error: "Couldn't add bins. " + error.message });
+  // Adding a number that was removed earlier brings that bin back.
+  await supabase.from("bins").update({ active: true }).eq("store_id", storeId).eq("active", false).gte("bin_no", from).lte("bin_no", to);
   revalidatePath("/bins");
   back(path, { msg: from === to ? `Added bin ${from}.` : `Added bins ${from}–${to}.` });
 }
@@ -140,6 +142,38 @@ export async function fixPack(packId: string, gameName: string, price: number): 
   const supabase = await createClient();
   const { error } = await supabase.rpc("fix_pack", { p_pack: packId, p_game_name: gameName, p_price_cents: Math.round(price * 100) });
   if (error) return { error: error.message };
+  revalidatePath("/bins");
+  return { error: null };
+}
+
+/** Change a bin's number (manager and up). Past closes keep the number they were counted under. */
+export async function renumberBin(binId: string, binNo: number): Promise<{ error: string | null }> {
+  await requireProfile("manager");
+  if (!Number.isInteger(binNo) || binNo < 1 || binNo > 200) return { error: "Use a bin number from 1 to 200." };
+  const bin = await getBin(binId);
+  if (!bin) return { error: "Bin not found." };
+  if (bin.bin_no === binNo) return { error: null };
+  const supabase = await createClient();
+  const { data: taken } = await supabase.from("bins").select("id, active").eq("store_id", bin.store_id).eq("bin_no", binNo).maybeSingle();
+  if (taken) {
+    return {
+      error: taken.active
+        ? `Bin ${binNo} already exists in this store.`
+        : `Bin ${binNo} was removed earlier. Bring it back from "Removed bins" instead.`,
+    };
+  }
+  const { error } = await supabase.from("bins").update({ bin_no: binNo }).eq("id", binId);
+  if (error) return { error: "Couldn't change the number. Try again." };
+  revalidatePath("/bins");
+  return { error: null };
+}
+
+/** Remove a bin from the store (or bring it back). History stays; removed bins skip the close. */
+export async function setBinRemoved(binId: string, removed: boolean): Promise<{ error: string | null }> {
+  await requireProfile("manager");
+  const supabase = await createClient();
+  const { error } = await supabase.from("bins").update({ active: !removed }).eq("id", binId);
+  if (error) return { error: "Couldn't save. Try again." };
   revalidatePath("/bins");
   return { error: null };
 }
