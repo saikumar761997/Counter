@@ -54,3 +54,19 @@ describe("shifts", () => {
   });
   it("csv quotes commas", () => expect(toCsv([["a,b", 1]])).toBe('"a,b",1\r\n'));
 });
+
+import { shortStoreName, storeColors } from "@/lib/store-colors";
+describe("store colors", () => {
+  it("short names use the last word", () => {
+    expect(shortStoreName("Heavens gas mamoth")).toBe("Mamoth");
+    expect(shortStoreName("Derry")).toBe("Derry");
+  });
+  it("colors follow store number", () => {
+    const c = storeColors([
+      { id: "b", number: "2", name: "Pages" },
+      { id: "a", number: "1", name: "Derry" },
+    ]);
+    expect(c.get("a")!.dot).toBe("#4f46e5");
+    expect(c.get("b")!.dot).toBe("#0e9384");
+  });
+});

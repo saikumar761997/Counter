@@ -10,6 +10,7 @@ import { addDays, decimalHours, entryMinutes, hm, payCents, periodFor, shiftLabe
 import { formatCents } from "@/lib/money";
 import { currentPeriod, displayPhone, listEntries, listRates, listShiftPlan } from "@/lib/people";
 import { Avatar } from "@/components/ui/Avatar";
+import { storeColors } from "@/lib/store-colors";
 import { Notice, type SP } from "@/components/ui/Notice";
 
 function nowMs(): number {
@@ -63,6 +64,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const openEntry = entries.find((e) => !e.clock_out);
   const recent = [...entries].reverse().slice(0, 8);
   const planByDay = new Map(plan.map((p) => [p.weekday, p]));
+  const colors = storeColors(stores);
   const plannedMin = plan.reduce((sum, p) => sum + shiftMinutes(p), 0);
 
   return (
@@ -147,8 +149,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       <section>
         <div className="mb-2.5 flex items-baseline justify-between">
           <h2 className="section-title">Weekly shifts</h2>
-          {canEdit && (
-            <Link href={`/settings/employees/${id}/shifts`} className="text-[13px] font-semibold text-accent">
+          {(canEdit || (isOwner && emp.id === me.id)) && (
+            <Link href={`/settings/employees/shifts`} className="text-[13px] font-semibold text-accent">
               Change
             </Link>
           )}
@@ -161,8 +163,13 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                 <span className="w-10 font-semibold">{d}</span>
                 {p ? (
                   <>
-                    <span className="flex-1 text-[14px]">{storeName.get(p.store_id) ?? "Store"}</span>
-                    <span className="font-semibold tabular-nums">{shiftLabel(p)}</span>
+                    <span className="flex flex-1 items-center gap-2 text-[14px]">
+                      <span className="size-2.5 rounded-full" style={{ background: colors.get(p.store_id)?.dot }} />
+                      {storeName.get(p.store_id) ?? "Store"}
+                    </span>
+                    <span className="rounded-lg px-2 py-0.5 font-semibold tabular-nums" style={{ background: colors.get(p.store_id)?.bg, color: colors.get(p.store_id)?.fg }}>
+                      {shiftLabel(p)}
+                    </span>
                   </>
                 ) : (
                   <span className="flex-1 text-[14px] text-faint">Off</span>
