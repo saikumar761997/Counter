@@ -66,8 +66,21 @@ export async function deleteMyRequest(form: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("delete_my_request", { p_message: id });
   refresh();
+  if (error?.message.includes("Already done")) go(to, { msg: await alreadyDoneLine(id) });
   if (error) go(to, { error: error.message.includes("replied") ? "The owner already replied, so it can't be deleted. Tap Done if it's finished." : "Couldn't delete it. Try again." });
   go(to, { msg: "Deleted." });
+}
+
+/** Someone closed it while this screen was open: say who, and what the owner wrote last. */
+async function alreadyDoneLine(id: string): Promise<string> {
+  const supabase = await createClient();
+  const [{ data: m }, { data: reply }] = await Promise.all([
+    supabase.from("owner_messages").select("done_by, done:profiles!owner_messages_done_by_fkey(full_name, role)").eq("id", id).maybeSingle(),
+    supabase.from("owner_message_replies").select("body").eq("message_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const done = (m as { done: { full_name: string; role: string } | null } | null)?.done;
+  const who = !done || done.role === "owner" || done.role === "manager" ? "The owner" : done.full_name.split(" ")[0];
+  return `${who} already marked this done${reply?.body ? `: “${reply.body}”` : "."}`;
 }
 
 /** Staff: ★ Still needed, instead of sending the same request again. */
@@ -79,6 +92,7 @@ export async function bumpRequest(form: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("bump_request", { p_message: id });
   refresh();
+  if (error?.message.includes("already done")) go(to, { msg: await alreadyDoneLine(id) });
   if (error) go(to, { error: error.message.includes("hour") ? "Already starred in the last hour. The owner sees it." : "Couldn't star it. Try again." });
   go(to, { msg: "Starred. It's back on top for the owner." });
 }
