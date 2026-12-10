@@ -12,8 +12,10 @@ export function ActivateForm({
   binId,
   hasOldPack,
   defaultPrice,
+  defaultName = "",
   closeId,
 }: {
+  defaultName?: string;
   closeId?: string;
   binId: string;
   hasOldPack: boolean;
@@ -24,7 +26,7 @@ export function ActivateForm({
   const [size, setSize] = useState(defaultPrice ? String(DEFAULT_SIZE[defaultPrice] ?? "") : "");
   const [start, setStart] = useState(size);
   const [startTouched, setStartTouched] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName);
   const [gameNo, setGameNo] = useState("");
   const [packNo, setPackNo] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -43,7 +45,7 @@ export function ActivateForm({
       setSize(String(known.size));
       setScanNote(`Game ${t.game}: ${known.name}, $${known.price}. Pack ${t.pack}, starts at ${t.ticket}.`);
     } else {
-      setScanNote(`Game ${t.game}, pack ${t.pack}, starts at ${t.ticket}. New game: type its name and price once.`);
+      setScanNote(`Game ${t.game}, pack ${t.pack}, starts at ${t.ticket}. First time for this game: check the name and price below.`);
     }
     setTimeout(() => setScanning(false), 700);
     return { ok: true, text: known ? `${known.name} · starts at ${t.ticket}` : `Game ${t.game} · starts at ${t.ticket}`, done: true };

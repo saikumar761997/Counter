@@ -37,7 +37,8 @@ export default async function ActivatePage({
       <ActivateForm
         binId={bin.id}
         hasOldPack={Boolean(bin.pack)}
-        defaultPrice={bin.pack ? bin.pack.price_cents / 100 : null}
+        defaultPrice={bin.pack ? bin.pack.price_cents / 100 : bin.price_cents ? bin.price_cents / 100 : null}
+        defaultName={bin.pack ? "" : (bin.game_name ?? "")}
         closeId={close}
       />
     </>

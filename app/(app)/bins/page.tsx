@@ -54,7 +54,17 @@ export default async function BinsPage({
                       </p>
                     </>
                   ) : (
-                    <p className="text-muted">Empty (no active pack)</p>
+                    b.game_name ? (
+                      <>
+                        <p className="font-semibold">
+                          {b.game_name}
+                          {b.price_cents ? ` · ${formatCents(b.price_cents)}` : ""}
+                        </p>
+                        <p className="text-sm text-muted">Not started yet · tap New pack and scan the top ticket</p>
+                      </>
+                    ) : (
+                      <p className="text-muted">Empty (no active pack)</p>
+                    )
                   )}
                 </div>
               </div>
@@ -74,6 +84,7 @@ export default async function BinsPage({
                   binId={b.id}
                   binNo={b.bin_no}
                   pack={b.pack ? { id: b.pack.id, name: b.pack.game_name, price: b.pack.price_cents / 100 } : null}
+                  game={{ name: b.game_name ?? "", price: b.price_cents ? b.price_cents / 100 : 0 }}
                 />
               </div>
             )}
