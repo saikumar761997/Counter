@@ -1,108 +1,155 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { canManageEmployee, listEmployees, listManagedStoreIds, listStores } from "@/lib/data";
-import { businessDate } from "@/lib/business-date";
-import { shiftMinutes, weekdayOf } from "@/lib/pay";
-import { listShiftPlan } from "@/lib/people";
+import { businessDate, formatDay } from "@/lib/business-date";
+import { addDays, shiftLabel, weekdayOf } from "@/lib/pay";
+import { candidates, dayGaps, dayRoster, onLeave, weekMinutes } from "@/lib/schedule";
+import { loadSchedule, storesByPerson } from "@/lib/schedule-data";
+import { displayPhone } from "@/lib/people";
 import { shortStoreName, sortStores, storeColors } from "@/lib/store-colors";
 import { avatarColors } from "@/lib/now";
 import { Notice } from "@/components/ui/Notice";
-import { ShiftBoard, type BoardPerson, type BoardShift, type BoardStore } from "./ShiftBoard";
+import { ScheduleDay, type DayStore } from "./ScheduleDay";
 
 function nowMs(): number {
   return Date.now();
 }
+const WD = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** "Saturday and Sunday", "Mon, Tue and Wed" */
-function dayList(days: number[]): string {
-  const names = days.length > 2 ? days.map((d) => DAY_NAMES[d].slice(0, 3)) : days.map((d) => DAY_NAMES[d]);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-}
-
-export default async function ShiftsBoardPage({ searchParams }: { searchParams: Promise<{ msg?: string; error?: string }> }) {
+export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ day?: string; msg?: string; error?: string }> }) {
   const me = await requireProfile("manager");
-  const { msg, error } = await searchParams;
-  const todayIdx = weekdayOf(businessDate(new Date(nowMs())));
-  const [employees, allStores, plan, managed] = await Promise.all([listEmployees(), listStores(), listShiftPlan(), listManagedStoreIds(me.id, me.role)]);
+  const sp = await searchParams;
+  const today = businessDate(new Date(nowMs()));
+  const day = sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) ? sp.day : today;
+  const monday = addDays(day, -weekdayOf(day));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 
+  const [employees, allStores, managed, data] = await Promise.all([
+    listEmployees(),
+    listStores(),
+    listManagedStoreIds(me.id, me.role),
+    loadSchedule(monday, addDays(monday, 6)),
+  ]);
+  const stores = sortStores(allStores.filter((s) => s.active && managed.has(s.id)));
+  const storeIds = new Set(stores.map((s) => s.id));
+  const mine = { ...data, shifts: data.shifts.filter((s) => storeIds.has(s.store_id)) };
   const colors = storeColors(allStores);
-  const mine = sortStores(allStores.filter((s) => s.active && managed.has(s.id)));
-  const stores: BoardStore[] = mine.map((s) => ({ id: s.id, short: shortStoreName(s.name), ...colors.get(s.id)! }));
-  const storeRank = new Map(mine.map((s, i) => [s.id, i]));
-  const editable = employees.filter((e) => e.active && (canManageEmployee(me, e, managed) || (e.id === me.id && me.role === "owner")));
-  const ids = new Set(editable.map((e) => e.id));
-  const shifts: BoardShift[] = plan
-    .filter((p) => ids.has(p.user_id) && storeRank.has(p.store_id))
-    .map((p) => ({ user_id: p.user_id, store_id: p.store_id, weekday: p.weekday, start: p.starts_at.slice(0, 5), end: p.ends_at.slice(0, 5) }));
-  const minutes = new Map<string, number>();
-  for (const p of plan) minutes.set(p.user_id, (minutes.get(p.user_id) ?? 0) + shiftMinutes(p));
+  const shortName = new Map(allStores.map((s) => [s.id, shortStoreName(s.name)]));
+  const empBy = new Map(employees.map((e) => [e.id, e]));
+  const schedulable = employees.filter((e) => e.active && (canManageEmployee(me, e, managed) || (e.id === me.id && me.role === "owner")));
+  const knows = await storesByPerson(schedulable);
+  const people = schedulable.map((e) => ({ id: e.id, name: e.full_name, stores: knows.get(e.id) ?? new Set<string>() }));
+  const week = weekMinutes(monday, data);
+  const roster = dayRoster(day, data);
+  const dayLabel = formatDay(day);
+  const gapsByDay = days.map((d) => dayGaps(d, mine));
 
-  // Home store first, then name; the owner last.
-  const people: BoardPerson[] = editable
-    .sort(
-      (a, b) =>
-        Number(a.role === "owner") - Number(b.role === "owner") ||
-        (storeRank.get(a.home_store_id ?? "") ?? 99) - (storeRank.get(b.home_store_id ?? "") ?? 99) ||
-        a.full_name.localeCompare(b.full_name),
-    )
-    .map((e) => ({
-      id: e.id,
-      name: e.full_name,
-      home: e.home_store_id,
-      color: avatarColors(e.id),
-      minutes: minutes.get(e.id) ?? 0,
-    }));
+  const person = (id: string) => {
+    const e = empBy.get(id);
+    return {
+      id,
+      name: e?.full_name ?? "Someone",
+      phone: e ? (displayPhone(e)?.e164 ?? null) : null,
+      color: avatarColors(id),
+      weekMin: week.get(id) ?? 0,
+    };
+  };
 
-  const gaps = stores
-    .map((s) => ({ s, days: [0, 1, 2, 3, 4, 5, 6].filter((d) => !shifts.some((x) => x.store_id === s.id && x.weekday === d)) }))
-    .filter((g) => g.days.length > 0 && g.days.length < 7);
-  const empty = stores.filter((s) => !shifts.some((x) => x.store_id === s.id));
+  const dayStores: DayStore[] = stores
+    .map((s) => {
+      const c = colors.get(s.id)!;
+      const shifts = roster
+        .filter((r) => r.shift.store_id === s.id)
+        .map((r) => ({
+          id: r.shift.id,
+          name: r.shift.name,
+          times: shiftLabel(r.shift),
+          needed: r.shift.needed,
+          gaps: r.gaps,
+          people: r.people.map((p) => ({
+            ...person(p.user_id),
+            onLeave: p.onLeave,
+            leaveId: p.onLeave ? (onLeave(data.leaves, p.user_id, day)?.id ?? null) : null,
+            oneDay: p.oneDay,
+          })),
+          candidates: candidates(r.shift, day, roster, people, week, data.leaves, shortName).map((cd) => ({
+            ...cd,
+            phone: person(cd.id).phone,
+            color: avatarColors(cd.id),
+          })),
+        }));
+      return { id: s.id, name: shortStoreName(s.name), ...c, shifts, gaps: shifts.reduce((n, x) => n + x.gaps, 0) };
+    })
+    .sort((a, b) => Number(b.gaps > 0) - Number(a.gaps > 0));
+  const totalGaps = dayStores.reduce((n, s) => n + s.gaps, 0);
+  const noShifts = dayStores.filter((s) => s.shifts.length === 0);
 
   return (
     <>
       <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
-      <div>
-        <h1 className="font-heading text-[28px] leading-tight font-bold">Shifts</h1>
-        <p className="text-muted">Everyone&apos;s usual week. Tap any box to change it.</p>
+      <div className="flex items-center justify-between">
+        <h1 className="font-heading text-[28px] leading-tight font-bold">Schedule</h1>
+        <span className="flex items-center text-[14px] font-semibold text-muted">
+          <Link href={`/settings/employees/shifts?day=${addDays(monday, -7)}`} className="grid size-10 place-items-center" aria-label="Last week">
+            <ChevronLeft size={20} aria-hidden />
+          </Link>
+          {formatDay(monday).replace(/^\w+ /, "")} – {addDays(monday, 6).slice(-2).replace(/^0/, "")}
+          <Link href={`/settings/employees/shifts?day=${addDays(monday, 7)}`} className="grid size-10 place-items-center" aria-label="Next week">
+            <ChevronRight size={20} aria-hidden />
+          </Link>
+        </span>
       </div>
-      <Notice msg={msg} error={error} />
+      <Notice msg={sp.msg} error={sp.error} />
 
-      <div className="-mt-2 flex flex-wrap gap-1.5">
-        {stores.map((s) => (
-          <span key={s.id} className="card flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12.5px] font-semibold">
-            <span className="size-2 rounded-full" style={{ background: s.dot }} />
-            {s.short}
-          </span>
-        ))}
-      </div>
-
-      <ShiftBoard stores={stores} people={people} shifts={shifts} todayIdx={todayIdx} />
-
-      {(gaps.length > 0 || (empty.length > 0 && shifts.length > 0)) && (
-        <section className="card flex flex-col gap-2 px-4 py-3">
-          {gaps.map((g) => (
-            <p key={g.s.id} className="flex gap-2.5 text-[14px]">
-              <span aria-hidden>⚠️</span>
-              <span>
-                <b style={{ color: g.s.fg }}>{g.s.short}</b> has nobody {dayList(g.days)}.
+      <nav className="-mt-2 grid grid-cols-7 gap-1.5">
+        {days.map((d, i) => {
+          const sel = d === day;
+          const g = gapsByDay[i];
+          const past = d < today;
+          return (
+            <Link
+              key={d}
+              href={`/settings/employees/shifts?day=${d}`}
+              className={`flex flex-col items-center rounded-2xl pt-2 pb-1.5 ${sel ? "bg-ink text-white" : "card"} ${past && !sel ? "opacity-55" : ""}`}
+            >
+              <span className={`text-[10.5px] font-bold ${sel ? "text-[#98a2b3]" : d === today ? "text-accent" : "text-faint"}`}>{WD[i]}</span>
+              <span className="font-heading text-[18px] leading-tight font-extrabold">{Number(d.slice(-2))}</span>
+              <span
+                className={`mt-1 grid h-[18px] min-w-5 place-items-center rounded-full px-1 text-[10.5px] font-extrabold ${
+                  g > 0 ? (sel ? "bg-[#55160c] text-[#fda29b]" : "bg-[#fef3f2] text-[#d92d20]") : sel ? "bg-[#1f3a2c] text-[#75e0a7]" : "bg-[#ecfdf3] text-ok"
+                }`}
+              >
+                {g > 0 ? g : "✓"}
               </span>
-            </p>
-          ))}
-          {shifts.length > 0 &&
-            empty.map((s) => (
-              <p key={s.id} className="flex gap-2.5 text-[14px] text-muted">
-                <span aria-hidden>○</span>
-                <span>
-                  <b>{s.short}</b> has no shifts planned yet.
-                </span>
-              </p>
-            ))}
-        </section>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {totalGaps > 0 ? (
+        <p className="-mt-2 rounded-2xl bg-[#fef3f2] px-4 py-3 text-[14px] font-bold text-[#b42318]">
+          ⚠️ {DAY_NAMES[weekdayOf(day)]}: {totalGaps} {totalGaps === 1 ? "shift needs" : "shifts need"} someone
+        </p>
+      ) : (
+        mine.shifts.length > 0 && (
+          <p className="-mt-2 rounded-2xl bg-[#ecfdf3] px-4 py-3 text-[14px] font-bold text-ok">✓ {dayLabel}: every store is covered</p>
+        )
       )}
-      <p className="-mt-2 px-1 text-[13px] text-muted">
-        Putting someone on another store lets them clock in there too. Planned hours are a guide. Pay always comes from clock-ins.
-      </p>
+
+      <ScheduleDay day={day} dayLabel={dayLabel} weekdayName={DAY_NAMES[weekdayOf(day)]} stores={dayStores} />
+
+      {noShifts.length > 0 && (
+        <p className="-mt-2 px-1 text-[13px] text-muted">
+          {noShifts.map((s) => s.name).join(", ")} {noShifts.length === 1 ? "has" : "have"} no shift times yet.
+        </p>
+      )}
+      <Link href="/settings/employees/shifts/setup" className="card flex min-h-13 items-center gap-3 px-4 font-semibold active:bg-canvas">
+        <Settings2 size={18} className="text-muted" aria-hidden />
+        <span className="flex-1">Shift times for each store</span>
+        <ChevronRight size={18} className="text-faint" aria-hidden />
+      </Link>
     </>
   );
 }

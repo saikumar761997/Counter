@@ -6,15 +6,6 @@ import type { Employee } from "./data";
 
 export type PaySettings = { kind: PayPeriodKind; anchor: string };
 
-export type ShiftPlan = {
-  id: string;
-  user_id: string;
-  store_id: string;
-  weekday: number;
-  starts_at: string;
-  ends_at: string;
-};
-
 export type TimeEntry = {
   id: string;
   user_id: string;
@@ -63,14 +54,6 @@ export async function listRates(): Promise<Map<string, number>> {
   const supabase = await createClient();
   const { data } = await supabase.from("employee_pay").select("user_id, hourly_rate_cents");
   return new Map((data ?? []).map((r) => [r.user_id as string, r.hourly_rate_cents as number]));
-}
-
-export async function listShiftPlan(userId?: string): Promise<ShiftPlan[]> {
-  const supabase = await createClient();
-  let q = supabase.from("shift_plan").select("id, user_id, store_id, weekday, starts_at, ends_at").order("weekday").order("starts_at");
-  if (userId) q = q.eq("user_id", userId);
-  const { data } = await q;
-  return (data ?? []) as ShiftPlan[];
 }
 
 export type PayRow = {

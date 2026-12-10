@@ -6,9 +6,12 @@ import { canManageEmployee, getEmployee, listAccess, listManagedStoreIds, listSt
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL } from "@/lib/roles";
 import { businessDate, formatDay, formatTime } from "@/lib/business-date";
-import { addDays, decimalHours, entryMinutes, hm, payCents, periodFor, shiftLabel, shiftMinutes, splitOvertime, WEEKDAYS } from "@/lib/pay";
+import { addDays, decimalHours, entryMinutes, hm, payCents, periodFor, shiftLabel, shiftMinutes, splitOvertime } from "@/lib/pay";
+import { dayRoster, onLeave } from "@/lib/schedule";
+import { loadSchedule } from "@/lib/schedule-data";
+import { removeLeave } from "../shifts/actions";
 import { formatCents } from "@/lib/money";
-import { currentPeriod, displayPhone, listEntries, listRates, listShiftPlan } from "@/lib/people";
+import { currentPeriod, displayPhone, listEntries, listRates } from "@/lib/people";
 import { Avatar } from "@/components/ui/Avatar";
 import { storeColors } from "@/lib/store-colors";
 import { Notice, type SP } from "@/components/ui/Notice";
@@ -31,13 +34,13 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const { period, settings } = await currentPeriod(today);
   const prev = periodFor(addDays(period.start, -1), settings.anchor, settings.kind);
   const supabase = await createClient();
-  const [managed, stores, access, entries, rates, plan, closesRes] = await Promise.all([
+  const [managed, stores, access, entries, rates, sched, closesRes] = await Promise.all([
     listManagedStoreIds(me.id, me.role),
     listStores(),
     listAccess(id),
     listEntries(prev.start, addDays(today, 1), id),
     listRates(),
-    listShiftPlan(id),
+    loadSchedule(today, addDays(today, 60)),
     supabase
       .from("closes")
       .select("id, store_id, business_date, balanced")
@@ -63,9 +66,14 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const prevT = splitOvertime(entries, prev, now);
   const openEntry = entries.find((e) => !e.clock_out);
   const recent = [...entries].reverse().slice(0, 8);
-  const planByDay = new Map(plan.map((p) => [p.weekday, p]));
+  const next7 = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => ({
+    day: d,
+    leave: onLeave(sched.leaves, id, d),
+    shifts: dayRoster(d, sched).filter((r) => r.people.some((p) => p.user_id === id)).map((r) => r.shift),
+  }));
+  const leaves = sched.leaves.filter((l) => l.user_id === id).sort((a, b) => a.first_day.localeCompare(b.first_day));
   const colors = storeColors(stores);
-  const plannedMin = plan.reduce((sum, p) => sum + shiftMinutes(p), 0);
+  const plannedMin = next7.reduce((sum, d) => sum + (d.leave ? 0 : d.shifts.reduce((m, x) => m + shiftMinutes(x), 0)), 0);
 
   return (
     <>
@@ -148,37 +156,52 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
       <section>
         <div className="mb-2.5 flex items-baseline justify-between">
-          <h2 className="section-title">Weekly shifts</h2>
-          {(canEdit || (isOwner && emp.id === me.id)) && (
-            <Link href={`/settings/employees/shifts`} className="text-[13px] font-semibold text-accent">
-              Change
-            </Link>
-          )}
+          <h2 className="section-title">Next 7 days</h2>
+          <Link href="/settings/employees/shifts" className="text-[13px] font-semibold text-accent">
+            Schedule
+          </Link>
         </div>
         <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
-          {WEEKDAYS.map((d, i) => {
-            const p = planByDay.get(i);
-            return (
-              <li key={d} className="flex min-h-11 items-center gap-3 px-4">
-                <span className="w-10 font-semibold">{d}</span>
-                {p ? (
-                  <>
-                    <span className="flex flex-1 items-center gap-2 text-[14px]">
-                      <span className="size-2.5 rounded-full" style={{ background: colors.get(p.store_id)?.dot }} />
-                      {storeName.get(p.store_id) ?? "Store"}
+          {next7.map((d) => (
+            <li key={d.day} className="flex min-h-11 items-center gap-3 px-4 py-1.5">
+              <span className="w-20 shrink-0 text-[14px] font-semibold">{formatDay(d.day).replace(/ \w+ /, " ")}</span>
+              {d.leave ? (
+                <span className="flex-1 text-[14px] font-semibold text-[#b54708]">On leave</span>
+              ) : d.shifts.length ? (
+                <span className="flex flex-1 flex-wrap justify-end gap-1.5">
+                  {d.shifts.map((x) => (
+                    <span key={x.id} className="rounded-lg px-2 py-0.5 text-[13px] font-semibold" style={{ background: colors.get(x.store_id)?.bg, color: colors.get(x.store_id)?.fg }}>
+                      {storeName.get(x.store_id) ?? "Store"} {x.name.toLowerCase()} · {shiftLabel(x)}
                     </span>
-                    <span className="rounded-lg px-2 py-0.5 font-semibold tabular-nums" style={{ background: colors.get(p.store_id)?.bg, color: colors.get(p.store_id)?.fg }}>
-                      {shiftLabel(p)}
-                    </span>
-                  </>
-                ) : (
-                  <span className="flex-1 text-[14px] text-faint">Off</span>
+                  ))}
+                </span>
+              ) : (
+                <span className="flex-1 text-right text-[14px] text-faint">Off</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {plannedMin > 0 && <p className="mt-1.5 px-1 text-[13px] text-muted">{decimalHours(plannedMin).replace(/\.00$/, "")} hours scheduled</p>}
+        {leaves.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {leaves.map((l) => (
+              <li key={l.id} className="card flex items-center gap-3 px-4 py-2">
+                <span className="flex-1 text-[14px]">
+                  🌴 Leave {formatDay(l.first_day)}
+                  {l.last_day !== l.first_day ? ` – ${formatDay(l.last_day)}` : ""}
+                  {l.note ? <span className="text-muted"> · {l.note}</span> : null}
+                </span>
+                {canEdit && (
+                  <form action={removeLeave}>
+                    <input type="hidden" name="leave_id" value={l.id} />
+                    <input type="hidden" name="back" value={`/settings/employees/${id}`} />
+                    <button className="text-[13px] font-semibold text-warn">Remove</button>
+                  </form>
                 )}
               </li>
-            );
-          })}
-        </ul>
-        {plan.length > 0 && <p className="mt-1.5 px-1 text-[13px] text-muted">{decimalHours(plannedMin).replace(/\.00$/, "")} hours planned a week</p>}
+            ))}
+          </ul>
+        )}
       </section>
 
       <section>
