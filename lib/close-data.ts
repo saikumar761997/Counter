@@ -45,6 +45,8 @@ type PackLite = {
   id: string;
   bin_id: string;
   game_name: string;
+  game_no: string | null;
+  pack_no: string | null;
   price_cents: number;
   pack_size: number;
   start_ticket: number;
@@ -116,7 +118,7 @@ export async function getCloseBundle(id: string): Promise<CloseBundle | null> {
       .order("bin_no"),
     supabase
       .from("packs")
-      .select("id, bin_id, game_name, price_cents, pack_size, start_ticket, status, activated_at")
+      .select("id, bin_id, game_name, game_no, pack_no, price_cents, pack_size, start_ticket, status, activated_at")
       .eq("store_id", close.store_id)
       .or(`status.eq.active,activated_at.gt."${close.shift_started_at}",finished_at.gt."${close.shift_started_at}"`),
     supabase.from("safe_drops").select("id, drop_time, amount_cents").eq("close_id", id).order("created_at"),
@@ -232,13 +234,17 @@ export function buildCloseInput(
   const c = bundle.close;
   return {
     toleranceCents,
-    pos: {
-      scratchSalesCents: c.pos_scratch_cents ?? 0,
-      onlineSalesCents: c.pos_online_cents ?? 0,
-      payoutsCents: c.pos_payouts_cents ?? 0,
-      cashSalesCents: c.pos_cash_sales_cents ?? 0,
-      beginningTillCents: c.begin_till_cents ?? 0,
-    },
+    // No till report typed (the step is off): count-only close.
+    pos:
+      c.pos_scratch_cents === null
+        ? null
+        : {
+            scratchSalesCents: c.pos_scratch_cents,
+            onlineSalesCents: c.pos_online_cents ?? 0,
+            payoutsCents: c.pos_payouts_cents ?? 0,
+            cashSalesCents: c.pos_cash_sales_cents ?? 0,
+            beginningTillCents: c.begin_till_cents ?? 0,
+          },
     terminal: { onlineSalesCents: c.terminal_online_cents, payoutsCents: c.terminal_payouts_cents },
     bins: bundle.bins.map((b) => toBinInput(b, history.get(b.bin_id))),
     safeDrops: bundle.drops.map((d) => ({ amountCents: d.amount_cents, time: d.drop_time })),
@@ -255,7 +261,8 @@ export function buildCloseInput(
 export const STEPS = ["pos", "bins", "cash", "cartons", "checklist", "photos", "review"] as const;
 export type Step = (typeof STEPS)[number];
 /** Steps the wizard walks through. Photos live on the checklist page now; /photos redirects there. */
-export const NAV_STEPS: Step[] = ["pos", "bins", "cash", "cartons", "checklist", "review"];
+/** The till report step is off for now (Sai, 2026-12-10): numbers live on the printouts. */
+export const NAV_STEPS: Step[] = ["bins", "cash", "cartons", "checklist", "review"];
 export const NEXT_LABEL: Record<Step, string> = {
   pos: "Till report",
   bins: "Bins",

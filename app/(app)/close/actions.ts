@@ -8,7 +8,7 @@ import { getClosingChecklist } from "@/lib/checklist";
 import { checklistCheck } from "@/lib/checklist-check";
 import { missingParts } from "@/lib/close-readiness";
 import { getStore } from "@/lib/data";
-import { parseDollars } from "@/lib/money";
+import { formatCents, parseDollars } from "@/lib/money";
 import { CHANGE_SAFE, DEFAULT_UNITS } from "@/lib/change-safe";
 import { hasRoleAtLeast } from "@/lib/roles";
 
@@ -31,7 +31,11 @@ export async function startClose(form: FormData) {
   if (error) go("/", { error: error.message });
   const id = data as string;
   const { data: row } = await supabase.from("closes").select("current_step, status").eq("id", id).single();
-  const step = row?.status === "submitted" ? "review" : (row?.current_step ?? "pos");
+  if (row?.status !== "submitted" && (!row?.current_step || row.current_step === "pos")) {
+    // Till report step is off: a started close begins at the bins (and shows as "Closing" to the owner).
+    await supabase.from("closes").update({ current_step: "bins", updated_at: new Date().toISOString() }).eq("id", id);
+  }
+  const step = row?.status === "submitted" ? "review" : row?.current_step && row.current_step !== "pos" ? row.current_step : "bins";
   go(`/close/${id}/${step}`);
 }
 
@@ -170,9 +174,20 @@ export async function saveStep(form: FormData) {
 
   if (step === "cartons") {
     for (const c of bundle.cartons) {
-      const remaining = count(str(form, `remaining_${c.brand_id}`), `${c.brand_name} remaining`, errors, `remaining_${c.brand_id}`);
-      const sold = count(str(form, `sold_${c.brand_id}`), `${c.brand_name} sold`, errors, `sold_${c.brand_id}`);
-      if (strict && remaining === null) fail(errors, `Enter cartons left for ${c.brand_name}.`, `remaining_${c.brand_id}`);
+      const counted = count(str(form, `remaining_${c.brand_id}`), `${c.brand_name} on the shelf`, errors, `remaining_${c.brand_id}`);
+      const soldRaw = count(str(form, `sold_${c.brand_id}`), `${c.brand_name} sold`, errors, `sold_${c.brand_id}`);
+      // Like the paper sheet: last close minus sold today. A typed shelf count (first time or recount) wins.
+      let remaining = counted;
+      let sold = soldRaw;
+      if (remaining === null && c.previous_count !== null) {
+        sold = soldRaw ?? 0;
+        remaining = c.previous_count - sold;
+        if (remaining < 0) {
+          fail(errors, `${c.brand_name}: sold is more than the last close had (${c.previous_count}). Check it, or count the shelf.`, `sold_${c.brand_id}`);
+          remaining = null;
+        }
+      }
+      if (strict && remaining === null && !errors.length) fail(errors, `Count the ${c.brand_name} cartons on the shelf.`, `remaining_${c.brand_id}`);
       const { error } = await supabase
         .from("close_carton_counts")
         .update({ remaining, sold })
@@ -258,8 +273,8 @@ export async function submitClose(form: FormData) {
     })),
     p_result: {
       counted_scratch_cents: result.countedScratchCents,
-      lottery_over_short_cents: result.lotteryOverShortCents,
-      cash_over_short_cents: result.cashOverShortCents,
+      lottery_over_short_cents: result.hasPos ? result.lotteryOverShortCents : null,
+      cash_over_short_cents: result.hasPos ? result.cashOverShortCents : null,
       expected_drawer_cents: result.expectedDrawerCents,
       safe_drops_total_cents: result.safeDropsTotalCents,
       balanced: result.balanced,
@@ -273,4 +288,23 @@ export async function submitClose(form: FormData) {
   });
   if (error) go(review, resave ? { edit: "1", error: error.message } : { error: error.message });
   go(review, { msg: resave ? "Changes saved. Every change is in the change log." : "submitted" });
+}
+
+/** A safe drop logged any time during the shift, from Home. It lands in the store's open close. */
+export async function addSafeDrop(form: FormData) {
+  const me = await requireProfile();
+  const storeId = str(form, "store_id");
+  const raw = str(form, "amount");
+  if (!UUID.test(storeId)) go("/", { error: "Something went wrong. Try again." });
+  const cents = parseDollars(raw);
+  if (cents === null || cents <= 0) go("/", { error: "Type the drop amount, like 200.00." });
+  const supabase = await createClient();
+  const { data: closeId, error } = await supabase.rpc("start_close", { p_store: storeId, p_close_id: crypto.randomUUID() });
+  if (error) go("/", { error: error.message });
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const { error: insErr } = await supabase
+    .from("safe_drops")
+    .insert({ close_id: closeId as string, org_id: me.org_id, drop_time: time, amount_cents: cents });
+  if (insErr) go("/", { error: "Couldn't save the drop. Try again." });
+  go("/", { msg: `Safe drop of ${formatCents(cents)} saved. It's already in tonight's close.` });
 }

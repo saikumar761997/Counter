@@ -48,13 +48,15 @@ export type CartonInput = {
 
 export type CloseInput = {
   toleranceCents: number;
+  /** Till report numbers. null = not entered (stores that don't type the till report):
+   *  the close then reports what the bins and drawer counted, with no over/short. */
   pos: {
     scratchSalesCents: number;
     onlineSalesCents: number;
     payoutsCents: number;
     cashSalesCents: number;
     beginningTillCents: number;
-  };
+  } | null;
   /** From the lottery terminal report. null = not entered. */
   terminal?: { onlineSalesCents: number | null; payoutsCents: number | null };
   bins: BinInput[];
@@ -110,6 +112,8 @@ export type CloseResult = {
   balanced: boolean;
   headline: string;
   recheckBins: number[];
+  /** False when there was no till report to compare against. */
+  hasPos: boolean;
 };
 
 // ---------------------------------------------------------------- Bins
@@ -239,7 +243,7 @@ function listBins(nos: number[]): string {
 export function computeClose(input: CloseInput): CloseResult {
   const tol = input.toleranceCents;
   assertCents(tol, "Tolerance");
-  for (const [k, v] of Object.entries(input.pos)) assertCents(v, `POS ${k}`);
+  if (input.pos) for (const [k, v] of Object.entries(input.pos)) assertCents(v, `POS ${k}`);
   assertCents(input.countedDrawerCents, "Counted drawer");
 
   const flags: Flag[] = [];
@@ -249,7 +253,8 @@ export function computeClose(input: CloseInput): CloseResult {
   const bins = [...input.bins].sort((a, b) => a.binNo - b.binNo).map(computeBin);
   for (const b of bins) flags.push(...b.flags);
   const countedScratchCents = bins.reduce((s, b) => s + b.amountCents, 0);
-  const lotteryOverShortCents = input.pos.scratchSalesCents - countedScratchCents;
+  const pos = input.pos;
+  const lotteryOverShortCents = pos ? pos.scratchSalesCents - countedScratchCents : 0;
   const lotteryOk = Math.abs(lotteryOverShortCents) <= tol;
 
   const flaggedBins = [...new Set(bins.filter((b) => b.flags.length > 0).map((b) => b.binNo))];
@@ -269,17 +274,20 @@ export function computeClose(input: CloseInput): CloseResult {
       severity: "alert",
       message:
         `Lottery ${dir} ${moneyWord(lotteryOverShortCents)}: bins count ${formatCents(countedScratchCents)}, ` +
-        `till rang ${formatCents(input.pos.scratchSalesCents)}.` +
+        `till rang ${formatCents(pos?.scratchSalesCents ?? 0)}.` +
         (recheckBins.length ? ` Recheck bin${recheckBins.length > 1 ? "s" : ""} ${listBins(recheckBins)}.` : ""),
     });
   }
+  const ticketsSold = bins.reduce((n, b) => n + b.sold, 0);
   checks.push({
     key: "scratch",
     label: "Scratch tickets",
-    status: lotteryOk ? "ok" : "flag",
-    detail: lotteryOk
-      ? `Bins ${formatCents(countedScratchCents)} match the till`
-      : `${lotteryOverShortCents < 0 ? "Short" : "Over"} ${moneyWord(lotteryOverShortCents)}`,
+    status: !pos ? (flaggedBins.length ? "flag" : "ok") : lotteryOk ? "ok" : "flag",
+    detail: !pos
+      ? `${ticketsSold} sold · ${formatCents(countedScratchCents)}${flaggedBins.length ? ` · check bin${flaggedBins.length > 1 ? "s" : ""} ${listBins(flaggedBins)}` : ""}`
+      : lotteryOk
+        ? `Bins ${formatCents(countedScratchCents)} match the till`
+        : `${lotteryOverShortCents < 0 ? "Short" : "Over"} ${moneyWord(lotteryOverShortCents)}`,
   });
 
   // Cash ---------------------------------------------------------------------
@@ -287,9 +295,8 @@ export function computeClose(input: CloseInput): CloseResult {
     assertCents(d.amountCents, "Safe drop");
     return s + d.amountCents;
   }, 0);
-  const expectedDrawerCents =
-    input.pos.beginningTillCents + input.pos.cashSalesCents - safeDropsTotalCents;
-  const cashOverShortCents = input.countedDrawerCents - expectedDrawerCents;
+  const expectedDrawerCents = pos ? pos.beginningTillCents + pos.cashSalesCents - safeDropsTotalCents : input.countedDrawerCents;
+  const cashOverShortCents = pos ? input.countedDrawerCents - expectedDrawerCents : 0;
   const cashOk = Math.abs(cashOverShortCents) <= tol;
   if (!cashOk) {
     flags.push({
@@ -301,8 +308,10 @@ export function computeClose(input: CloseInput): CloseResult {
   checks.push({
     key: "cash",
     label: "Cash in drawer",
-    status: cashOk ? "ok" : "flag",
-    detail: cashOk
+    status: !pos ? "info" : cashOk ? "ok" : "flag",
+    detail: !pos
+      ? `${formatCents(input.countedDrawerCents)} counted`
+      : cashOk
       ? `${formatCents(input.countedDrawerCents)} (expected ${formatCents(expectedDrawerCents)})`
       : `${cashOverShortCents < 0 ? "Short" : "Over"} ${moneyWord(cashOverShortCents)}`,
   });
@@ -351,8 +360,10 @@ export function computeClose(input: CloseInput): CloseResult {
       detail: diff === 0 ? `${formatCents(posCents)} matches terminal` : `Off by ${moneyWord(diff)}`,
     });
   };
-  compare("online", "Online lotto", input.pos.onlineSalesCents, input.terminal?.onlineSalesCents, "online_mismatch");
-  compare("payouts", "Lottery payouts", input.pos.payoutsCents, input.terminal?.payoutsCents, "payouts_mismatch");
+  if (pos) {
+    compare("online", "Online lotto", pos.onlineSalesCents, input.terminal?.onlineSalesCents, "online_mismatch");
+    compare("payouts", "Lottery payouts", pos.payoutsCents, input.terminal?.payoutsCents, "payouts_mismatch");
+  }
 
   // Cartons ------------------------------------------------------------------
   const cartonFlags: string[] = [];
@@ -383,7 +394,7 @@ export function computeClose(input: CloseInput): CloseResult {
 
   // Headline -----------------------------------------------------------------
   const balanced = lotteryOk && cashOk;
-  let headline = "Balanced ✓";
+  let headline = pos ? "Balanced ✓" : `Scratch sold ${formatCents(countedScratchCents)}`;
   if (!balanced) {
     const parts: string[] = [];
     if (!lotteryOk) {
@@ -408,5 +419,6 @@ export function computeClose(input: CloseInput): CloseResult {
     balanced,
     headline,
     recheckBins,
+    hasPos: pos !== null,
   };
 }

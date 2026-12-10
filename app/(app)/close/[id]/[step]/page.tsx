@@ -7,6 +7,7 @@ import {
   buildCloseInput,
   getBinHistory,
   getCloseBundle,
+  NAV_STEPS,
   STEPS,
   toBinInput,
   type Step,
@@ -25,6 +26,7 @@ import { FocusField } from "@/components/close/FocusField";
 import { PhotosStep } from "@/components/close/PhotosStep";
 import { CheckList, Confetti, SubmitButton } from "@/components/close/ResultView";
 import { ChecklistStep } from "@/components/close/ChecklistStep";
+import { CartonsStep } from "@/components/close/CartonsStep";
 import { ReasonPicker } from "@/components/close/ReasonPicker";
 import { DraftKeeper } from "@/components/close/DraftKeeper";
 import { storeStreak, streakLine } from "@/lib/streak";
@@ -50,6 +52,8 @@ export default async function CloseStepPage({
   if (!STEPS.includes(rawStep as Step)) notFound();
   // Photos moved onto the checklist page.
   if (rawStep === "photos") redirect(`/close/${id}/checklist${edit ? "?edit=1" : ""}`);
+  // Till report step is off for now (Sai, 2026-12-10): the close starts at the bins.
+  if (rawStep === "pos") redirect(`/close/${id}/bins${edit ? "?edit=1" : ""}`);
   const step = rawStep as Step;
 
   const bundle = await getCloseBundle(id);
@@ -63,6 +67,27 @@ export default async function CloseStepPage({
   if (close.status === "submitted" && step !== "review" && !editing) redirect(`/close/${id}/review`);
 
   const checklist = step === "checklist" || step === "review" ? await getClosingChecklist(close.id, close.store_id) : null;
+
+  // Where "was …" numbers came from: the last close at this store.
+  const carried =
+    step === "bins"
+      ? (
+          await (await createClient())
+            .from("closes")
+            .select("submitted_at")
+            .eq("store_id", close.store_id)
+            .eq("status", "submitted")
+            .neq("id", close.id)
+            .order("submitted_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        ).data
+      : null;
+  const carriedLabel = carried?.submitted_at
+    ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(
+        new Date(carried.submitted_at as string),
+      )
+    : null;
 
   const body = (() => {
     switch (step) {
@@ -98,11 +123,17 @@ export default async function CloseStepPage({
           newPack: b.newPack
             ? { game: b.newPack.game_name, startTicket: b.newPack.start_ticket, priceCents: b.newPack.price_cents }
             : null,
+          packId: (b.newPack ?? b.startPack)?.id ?? null,
+          gameNo: (b.newPack ?? b.startPack)?.game_no ?? null,
+          packNo: (b.newPack ?? b.startPack)?.pack_no ?? null,
           input: toBinInput(b),
         }));
         return (
           <>
-            <p className="-mt-3 text-muted">Tap a bin and type the next ticket. Skip bins that didn&apos;t sell.</p>
+            <p className="-mt-3 text-muted">
+              Scan or type the next ticket in each bin. Skip bins that didn&apos;t sell.
+              {carriedLabel && <span className="mt-1 block text-[13px] font-medium text-faint">&ldquo;was&rdquo; numbers carried over from the last close · {carriedLabel}</span>}
+            </p>
             <BinsStep
               bins={views}
               canActivate={hasRoleAtLeast(me.role, "shift_lead")}
@@ -126,49 +157,11 @@ export default async function CloseStepPage({
 
       case "cartons":
         return bundle.cartons.length === 0 ? (
-          <p className="text-muted">No carton brands are tracked at this store.</p>
+          <p className="-mt-3 text-muted">No carton brands are tracked at this store.</p>
         ) : (
           <>
-            <p className="-mt-3 text-muted">Cartons left on the shelf for each brand.</p>
-            {bundle.cartons.map((c) => (
-              <div key={c.brand_id} className="flex flex-col gap-2 card p-3">
-                <span className="font-semibold">
-                  {c.brand_name}
-                  {c.previous_count !== null && (
-                    <span className="font-normal text-muted"> · last close {c.previous_count}</span>
-                  )}
-                </span>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted">
-                      Left now{c.remaining === null && <span className="ml-1 font-semibold text-warn">· Not counted</span>}
-                    </span>
-                    <input
-                      name={`remaining_${c.brand_id}`}
-                      defaultValue={c.remaining ?? ""}
-                      inputMode="numeric"
-                      pattern="\d*"
-                      enterKeyHint="next"
-                      autoComplete="off"
-                      placeholder="Not counted"
-                      className="field text-center font-heading text-2xl placeholder:text-base placeholder:font-sans"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted">Sold (if on report)</span>
-                    <input
-                      name={`sold_${c.brand_id}`}
-                      defaultValue={c.sold ?? ""}
-                      enterKeyHint="next"
-                      autoComplete="off"
-                      inputMode="numeric"
-                      pattern="\d*"
-                      className="field text-center font-heading text-2xl"
-                    />
-                  </label>
-                </div>
-              </div>
-            ))}
+            <p className="-mt-3 text-muted">Type cartons sold today. What&apos;s left carries to the next shift by itself.</p>
+            <CartonsStep rows={bundle.cartons} />
           </>
         );
 
@@ -217,20 +210,24 @@ export default async function CloseStepPage({
         sb.from("time_entries").select("id, clock_in").eq("user_id", me.id).is("clock_out", null).maybeSingle(),
         storeStreak(close.store_id),
       ]);
-      const streakMsg = close.balanced ? streakLine(store.name, streak) : null;
+      // A clean shift = balanced and no bins that look off (a skipped checklist task doesn't spoil it).
+      const clean = !!close.balanced && !(stored?.checks ?? []).some((c) => c.key === "scratch" && c.status === "flag");
+      const streakMsg = clean ? streakLine(store.name, streak) : null;
       const workedMin = myOpen ? Math.max(0, Math.round((nowMs() - new Date(myOpen.clock_in as string).getTime()) / 60000)) : 0;
       const worked = `${Math.floor(workedMin / 60)}h ${String(workedMin % 60).padStart(2, "0")}m`;
       return (
         <>
-          {close.balanced && msg === "submitted" && <Confetti />}
+          {clean && msg === "submitted" && <Confetti />}
           <Notice msg={msg === "submitted" ? undefined : msg} error={error} />
-          {close.balanced ? (
+          {clean ? (
             <div className="relative flex flex-col items-center gap-3 pt-6 text-center">
               <span className="pop-in grid size-24 place-items-center rounded-full bg-[#12b76a] text-white shadow-[0_0_0_12px_rgba(18,183,106,0.15)]">
                 <Check size={50} strokeWidth={3} aria-hidden />
               </span>
               <h1 className="mt-3 font-heading text-[34px] leading-tight font-bold">Clean shift!</h1>
-              <p className="-mt-2 text-muted">Everything matched. Thanks, {first}.</p>
+              <p className="-mt-2 text-muted">
+                {close.pos_scratch_cents === null ? "Every count is in" : "Everything matched"}. Thanks, {first}.
+              </p>
               <p className="text-xs text-faint">
                 {store.name} · {close.submitted_at ? fmt.format(new Date(close.submitted_at)) : ""}
               </p>
@@ -241,7 +238,7 @@ export default async function CloseStepPage({
                 <Check size={32} strokeWidth={2.5} aria-hidden />
               </span>
               <h1 className="font-heading text-[28px] leading-tight font-bold">Close sent. Thanks, {first}.</h1>
-              <p className="text-muted">The owner will see your note. Nothing else to do.</p>
+              <p className="text-muted">{close.note ? "The owner will see your note. " : ""}Nothing else to do.</p>
               <p className="text-xs text-faint">
                 {store.name} · {close.submitted_at ? fmt.format(new Date(close.submitted_at)) : ""}
               </p>
@@ -261,7 +258,7 @@ export default async function CloseStepPage({
           {stored && <CheckList checks={stored.checks} />}
           {close.note && <p className="rounded-xl bg-white px-4 py-3 text-sm text-muted">Note: {close.note}</p>}
           {canManage && (
-            <Link href={`/close/${id}/pos?edit=1`} className="btn-secondary">
+            <Link href={`/close/${id}/bins?edit=1`} className="btn-secondary">
               Edit numbers (manager)
             </Link>
           )}
@@ -319,8 +316,12 @@ export default async function CloseStepPage({
                   <Check size={24} strokeWidth={3} aria-hidden />
                 </span>
                 <span>
-                  <span className="block font-heading text-xl font-bold">Everything matches</span>
-                  <span className="block text-sm text-muted">Lottery and cash line up. Send it in.</span>
+                  <span className="block font-heading text-xl font-bold">{result.hasPos ? "Everything matches" : "Everything's counted"}</span>
+                  <span className="block text-sm text-muted">
+                    {result.hasPos
+                      ? "Lottery and cash line up. Send it in."
+                      : `Scratch sold ${formatCents(result.countedScratchCents)}. Send it in.`}
+                  </span>
                 </span>
               </div>
             ) : (
@@ -440,7 +441,7 @@ export default async function CloseStepPage({
       )}
       {error && field && <FocusField name={field} />}
       {body}
-      <WizardNav showBack={step !== "pos"} nextLabel={nextLabel(step)} />
+      <WizardNav showBack={step !== NAV_STEPS[0]} nextLabel={nextLabel(step)} />
     </form>
   );
 }

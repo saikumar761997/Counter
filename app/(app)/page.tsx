@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Clock, Flame, MessageSquare, Plus } from "lucide-react";
+import { ChevronRight, Clock, Flame, MessageSquare, Plus, Vault } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { listStores } from "@/lib/data";
@@ -11,7 +11,8 @@ import { ClockIn } from "@/components/home/ClockIn";
 import { OpeningChecklist } from "@/components/home/OpeningChecklist";
 import { ShiftTimer } from "@/components/home/ShiftTimer";
 import { storeStreak, streakLine } from "@/lib/streak";
-import { startClose } from "./close/actions";
+import { addSafeDrop, startClose } from "./close/actions";
+import { formatCents } from "@/lib/money";
 import { addShiftNote, clockOut } from "./time/actions";
 
 function nowMs(): number {
@@ -52,7 +53,8 @@ export default async function HomePage({
   // Notes are for the store you're at, else your home store.
   const noteStoreId = entry?.store_id ?? me.home_store_id ?? active[0]?.id ?? null;
   const noteStore = active.find((s) => s.id === noteStoreId);
-  const [lastClose, notes, tasks, ticks, streak] = await Promise.all([
+  const myDraftId = entry ? (draftByStore.get(entry.store_id)?.id as string | undefined) : undefined;
+  const [lastClose, notes, tasks, ticks, streak, dropsRes] = await Promise.all([
     noteStoreId
       ? supabase
           .from("closes")
@@ -83,7 +85,9 @@ export default async function HomePage({
       : null,
     entry ? supabase.from("checklist_ticks").select("task_id").eq("time_entry_id", entry.id) : null,
     noteStoreId ? storeStreak(noteStoreId) : 0,
+    myDraftId ? supabase.from("safe_drops").select("id, drop_time, amount_cents").eq("close_id", myDraftId).order("created_at") : null,
   ]);
+  const drops = (dropsRes?.data ?? []) as { id: string; drop_time: string | null; amount_cents: number }[];
   const last = lastClose?.data as { note: string | null; submitted_at: string; submitter: { full_name: string } | null } | null;
   const recentNotes = (notes?.data ?? []) as unknown as Note[];
   const openingTasks = (tasks?.data ?? []) as Task[];
@@ -191,6 +195,54 @@ export default async function HomePage({
             homeStoreId={me.home_store_id}
           />
         </>
+      )}
+
+      {entry && clockedStore && (
+        <section className="card flex flex-col gap-3 p-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#f2f4f7] text-[#475467]">
+              <Vault size={18} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Safe drop</span>
+              <span className="block text-[13px] text-muted">
+                {drops.length
+                  ? `${drops.length} today · ${formatCents(drops.reduce((a, d) => a + d.amount_cents, 0))} · already in your close`
+                  : "Log it when you drop. It goes straight into tonight's close."}
+              </span>
+            </span>
+          </div>
+          {drops.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {drops.map((d) => (
+                <li key={d.id} className="pill bg-[#f2f4f7] text-[#344054]">
+                  {formatCents(d.amount_cents)}
+                  {d.drop_time ? ` · ${formatTime(`2000-01-01T${d.drop_time.slice(0, 5)}:00Z`, "UTC")}` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+          <form action={addSafeDrop} className="flex gap-2">
+            <input type="hidden" name="store_id" value={clockedStore.id} />
+            <label htmlFor="drop-amount" className="sr-only">
+              Drop amount
+            </label>
+            <div className="relative flex-1">
+              <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-lg text-faint">$</span>
+              <input
+                id="drop-amount"
+                name="amount"
+                inputMode="decimal"
+                autoComplete="off"
+                enterKeyHint="done"
+                placeholder="0.00"
+                required
+                className="field min-h-12 w-full pl-8 font-heading text-lg font-semibold"
+              />
+            </div>
+            <button className="btn-primary min-h-12 px-5 text-base">Add drop</button>
+          </form>
+        </section>
       )}
 
       {otherDrafts.map((s) => (

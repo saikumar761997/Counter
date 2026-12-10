@@ -49,6 +49,13 @@ export async function activatePack(_prev: ActivateState, form: FormData): Promis
     p_close_id: closeId || null,
   });
   if (error) return { error: error.message };
+  // Scanned on activation: remember the barcode so later scans find this bin by themselves.
+  const packNo = str(form, "pack_no");
+  const gameNo = str(form, "game_no");
+  if (packNo && gameNo) {
+    const fresh = await getBin(binId);
+    if (fresh?.pack) await supabase.rpc("set_pack_code", { p_pack: fresh.pack.id, p_game_no: gameNo, p_pack_no: packNo });
+  }
 
   revalidatePath("/bins");
   if (closeId) back(`/close/${closeId}/bins`, { msg: `Bin ${bin.bin_no}: new pack activated. Enter its number now.` });
@@ -102,4 +109,37 @@ export async function markPackEmpty(form: FormData) {
   if (error) back(path, { error: error.message });
   revalidatePath("/bins");
   back(path, { msg: `Bin ${bin.bin_no} is now empty.` });
+}
+
+/** What we know about a game number from earlier packs (name, price, size), so it's typed only once. */
+export async function findGame(gameNo: string): Promise<{ name: string; price: number; size: number } | null> {
+  await requireProfile();
+  if (!/^\d{3,5}$/.test(gameNo)) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("packs")
+    .select("game_name, price_cents, pack_size")
+    .eq("game_no", gameNo)
+    .order("activated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data ? { name: data.game_name as string, price: (data.price_cents as number) / 100, size: data.pack_size as number } : null;
+}
+
+/** First scan of a ticket in its bin: save the pack's barcode. */
+export async function rememberPackCode(packId: string, gameNo: string, packNo: string): Promise<"saved" | "same" | "other_game" | "error"> {
+  await requireProfile();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("set_pack_code", { p_pack: packId, p_game_no: gameNo, p_pack_no: packNo });
+  return error ? "error" : (data as "saved" | "same" | "other_game");
+}
+
+/** Fix a pack's game name or price (shift lead and up). Logged in the change log. */
+export async function fixPack(packId: string, gameName: string, price: number): Promise<{ error: string | null }> {
+  await requireProfile("shift_lead");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("fix_pack", { p_pack: packId, p_game_name: gameName, p_price_cents: Math.round(price * 100) });
+  if (error) return { error: error.message };
+  revalidatePath("/bins");
+  return { error: null };
 }

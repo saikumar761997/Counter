@@ -133,6 +133,24 @@ export function DraftKeeper({
     };
     const onOffline = () => setOffline(true);
 
+    // The keyboard's Next/Enter key moves to the next box instead of saving the page.
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key !== "Enter" || !(t instanceof HTMLInputElement) || t.type === "checkbox" || t.type === "submit" || t.id === "jump-bin") return;
+      e.preventDefault();
+      const fields = Array.from(form.querySelectorAll<HTMLElement>("input, select, textarea")).filter(
+        (el) =>
+          !(el instanceof HTMLInputElement && ["hidden", "checkbox", "radio", "file", "submit"].includes(el.type)) &&
+          !(el as HTMLInputElement).disabled &&
+          el.offsetParent !== null,
+      );
+      const next = fields[fields.indexOf(t) + 1];
+      if (next) {
+        next.focus();
+        if (next instanceof HTMLInputElement) next.select?.();
+      } else t.blur();
+    };
+    form.addEventListener("keydown", onKey);
     form.addEventListener("input", onChange);
     form.addEventListener("change", onChange);
     form.addEventListener("click", onClick);
@@ -141,6 +159,7 @@ export function DraftKeeper({
     window.addEventListener("offline", onOffline);
     if (!navigator.onLine) Promise.resolve().then(() => setOffline(true));
     return () => {
+      form.removeEventListener("keydown", onKey);
       form.removeEventListener("input", onChange);
       form.removeEventListener("change", onChange);
       form.removeEventListener("click", onClick);

@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ChevronDown, Delete, Search } from "lucide-react";
 import type { TicketCode } from "@/lib/ticket-barcode";
-import { TicketScanner } from "./TicketScanner";
+import { TicketScanner, type ScanFeedback } from "./TicketScanner";
+import { PackFix } from "./PackFix";
+import { rememberPackCode } from "@/app/(app)/bins/actions";
 import { computeBin, type BinInput } from "@/lib/close-math";
 import { formatCents } from "@/lib/money";
 import { RESTORE_EVENT, type RestoreDetail } from "./DraftKeeper";
@@ -17,6 +19,10 @@ export type BinView = {
   nowTicket: number | null;
   packFinished: boolean;
   newPack: { game: string; startTicket: number; priceCents: number } | null;
+  /** The pack in the bin now (new pack if one was activated) and its barcode, once known. */
+  packId: string | null;
+  gameNo: string | null;
+  packNo: string | null;
   input: BinInput;
 };
 
@@ -56,7 +62,7 @@ export function BinsStep({
   const [jump, setJump] = useState("");
   const [jumpMsg, setJumpMsg] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [scanned, setScanned] = useState<string | null>(null);
+  const [fixing, setFixing] = useState<BinView | null>(null);
   const rows = useRef(new Map<string, HTMLDivElement>());
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -135,23 +141,48 @@ export function BinsStep({
     [open, usable, fresh, values, finished, nextAfter, select],
   );
 
-  const onScan = useCallback(
-    (t: TicketCode) => {
-      setScanning(false);
-      if (!open) return;
-      setValues((v) => ({ ...v, [open]: String(t.ticket) }));
-      setFinished((f) => ({ ...f, [open]: false }));
-      setFresh(true);
-      setScanned(`Scanned ${t.game}-${t.pack}-${String(t.ticket).padStart(3, "0")}`);
-      const nxt = nextAfter(open);
-      if (advanceTimer.current) clearTimeout(advanceTimer.current);
-      advanceTimer.current = setTimeout(() => {
-        setScanned(null);
-        select(nxt);
-      }, 900);
-    },
-    [open, nextAfter, select],
+  const [codes, setCodes] = useState<Record<string, { game: string | null; pack: string | null }>>(() =>
+    Object.fromEntries(bins.map((b) => [b.binId, { game: b.gameNo, pack: b.packNo }])),
   );
+
+  /** A scanned ticket finds its own bin by its pack. The first time, it goes into the bin you tapped. */
+  function handleScan(t: TicketCode): ScanFeedback {
+    const tk = String(t.ticket).padStart(3, "0");
+    let target = usable.find((b) => codes[b.binId]?.pack === t.pack && codes[b.binId]?.game === t.game);
+    let learn = false;
+    if (!target && open) {
+      const ob = usable.find((b) => b.binId === open);
+      const c = codes[open];
+      if (ob && c?.pack) return { ok: false, text: `Not bin ${ob.binNo}'s pack. New pack? Tap its bin, then scan.` };
+      if (ob && c?.game && c.game !== t.game) return { ok: false, text: `Bin ${ob.binNo} is game ${c.game}, this ticket is game ${t.game}.` };
+      if (ob) {
+        target = ob;
+        learn = true;
+      }
+    }
+    if (!target) return { ok: false, text: "First scan of this pack: tap its bin, then scan." };
+    const bin = target;
+    setValues((v) => ({ ...v, [bin.binId]: String(t.ticket) }));
+    setFinished((f) => ({ ...f, [bin.binId]: false }));
+    if (learn && bin.packId) {
+      setCodes((c) => ({ ...c, [bin.binId]: { game: t.game, pack: t.pack } }));
+      rememberPackCode(bin.packId, t.game, t.pack).catch(() => "error");
+    }
+    // Line up the next bin we don't know yet, so first-time scanning goes bin by bin.
+    const idx = usable.findIndex((b) => b.binId === bin.binId);
+    const unknown = [...usable.slice(idx + 1), ...usable.slice(0, idx)].find((b) => b.binId !== bin.binId && !codes[b.binId]?.pack);
+    setOpen(unknown?.binId ?? null);
+    setFresh(true);
+    return { ok: true, text: `Bin ${bin.binNo} · ticket ${tk}${learn ? " · pack saved" : ""}` };
+  }
+
+  function startScan() {
+    if (!open) {
+      const first = usable.find((b) => !codes[b.binId]?.pack) ?? null;
+      setOpen(first?.binId ?? null);
+    }
+    setScanning(true);
+  }
   const closeScan = useCallback(() => setScanning(false), []);
 
   // A real keyboard works too (handy on a tablet or laptop).
@@ -203,6 +234,15 @@ export function BinsStep({
           {finished[b.binId] && <input type="hidden" name={`finished_${b.binId}`} value="on" />}
         </span>
       ))}
+
+      <button
+        type="button"
+        onClick={startScan}
+        className="card flex min-h-14 items-center justify-center gap-2 text-base font-semibold text-accent active:scale-[0.99]"
+      >
+        <Camera size={20} aria-hidden /> Scan tickets
+        <span className="text-sm font-medium text-muted">· fills bins by itself</span>
+      </button>
 
       {bins.length > 12 && (
         <div className="card flex items-center gap-2 px-3">
@@ -328,6 +368,11 @@ export function BinsStep({
                       New pack in this bin
                     </button>
                   )}
+                  {canActivate && b.packId && (
+                    <button type="button" onClick={() => setFixing(b)} className="min-h-11 text-sm font-semibold text-accent">
+                      Fix name or price
+                    </button>
+                  )}
                 </div>
               )}
               {empty && canActivate && (
@@ -362,7 +407,28 @@ export function BinsStep({
       {/* Room so the last bins can scroll above the pad. */}
       {openBin && <div className="h-[300px]" aria-hidden />}
 
-      {scanning && openBin && <TicketScanner title={`Scan bin ${openBin.binNo}`} onResult={onScan} onClose={closeScan} />}
+      {fixing?.packId && (
+        <PackFix
+          packId={fixing.packId}
+          binNo={fixing.binNo}
+          name={(fixing.newPack ? fixing.newPack.game : fixing.game) ?? ""}
+          price={(fixing.newPack ? fixing.newPack.priceCents : (fixing.priceCents ?? 0)) / 100}
+          onClose={() => setFixing(null)}
+        />
+      )}
+
+      {scanning && (
+        <TicketScanner
+          title="Scan bins"
+          hint={
+            openBin && !codes[openBin.binId]?.pack
+              ? `Scan the ticket in bin ${openBin.binNo}. Bins already scanned once are found by themselves.`
+              : undefined
+          }
+          onScan={handleScan}
+          onClose={closeScan}
+        />
+      )}
 
       {openBin && (
         <div
@@ -373,12 +439,12 @@ export function BinsStep({
           <div className="mb-2 flex items-center justify-between px-1">
             <p className="text-sm font-semibold">
               Bin {openBin.binNo}{" "}
-              <span className={`font-medium ${scanned ? "text-ok" : "text-muted"}`}>· {scanned ?? "next ticket to sell"}</span>
+              <span className="font-medium text-muted">· next ticket to sell</span>
             </p>
             <span className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setScanning(true)}
+                onClick={startScan}
                 className="flex h-9 items-center gap-1.5 rounded-full bg-[#eef4ff] px-3 text-sm font-semibold text-accent"
               >
                 <Camera size={16} aria-hidden /> Scan

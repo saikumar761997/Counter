@@ -20,13 +20,13 @@ const full = {
 
 describe("missingParts", () => {
   it("lists every empty section on a fresh close", () => {
-    expect(missingParts(empty, [{ remaining: null }]).map((m) => m.label)).toEqual(["till report", "drawer count", "cartons"]);
+    expect(missingParts(empty, [{ remaining: null }]).map((m) => m.label)).toEqual(["drawer count", "cartons"]);
   });
   it("is empty when everything is filled, including zeros", () => {
     expect(missingParts(full, [{ remaining: 0 }, { remaining: 1 }])).toEqual([]);
   });
-  it("catches one missing till field or one uncounted brand", () => {
-    expect(missingParts({ ...full, begin_till_cents: null }, []).map((m) => m.step)).toEqual(["pos"]);
+  it("never needs the till report, but catches one uncounted brand", () => {
+    expect(missingParts({ ...full, begin_till_cents: null }, [])).toEqual([]);
     expect(missingParts(full, [{ remaining: 1 }, { remaining: null }]).map((m) => m.step)).toEqual(["cartons"]);
   });
   it("doesn't need cartons when the store tracks none", () => {
