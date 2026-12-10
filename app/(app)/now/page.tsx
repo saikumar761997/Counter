@@ -7,6 +7,7 @@ import {
   Clock,
   ListChecks,
   DoorClosed,
+  MessageSquareWarning,
   Moon,
   Ticket,
   UserPen,
@@ -38,6 +39,8 @@ import {
 import { Notice } from "@/components/ui/Notice";
 import { ClockIn } from "@/components/home/ClockIn";
 import { AutoRefresh } from "@/components/now/AutoRefresh";
+import { MessageList } from "@/components/messages/MessageList";
+import { loadMessages, sortForOwner, type MessageRow } from "@/lib/messages";
 import { startClose } from "../close/actions";
 import { clockOut, managerClockOut, reviewTimeEdit } from "../time/actions";
 
@@ -57,6 +60,7 @@ const ICON: Record<NeedItem["kind"], LucideIcon> = {
   stock: Boxes,
   edit: UserPen,
   open: DoorClosed,
+  message: MessageSquareWarning,
 };
 
 function NeedsList({ items, self }: { items: NeedItem[]; self: string }) {
@@ -126,7 +130,10 @@ function NeedsList({ items, self }: { items: NeedItem[]; self: string }) {
         }
         return (
           <li key={n.key}>
-            <Link href={`/stores/${n.storeId}`} className="flex items-center gap-3 px-4 py-3.5 active:bg-canvas">
+            <Link
+              href={n.kind === "message" ? `/messages?store=${n.storeId}` : `/stores/${n.storeId}`}
+              className="flex items-center gap-3 px-4 py-3.5 active:bg-canvas"
+            >
               {head}
               {n.kind === "close" && n.amountCents != null ? (
                 <span className={`font-heading font-bold ${n.amountCents < 0 ? "text-[#d92d20]" : "text-ink"}`}>{formatCents(n.amountCents)}</span>
@@ -138,6 +145,39 @@ function NeedsList({ items, self }: { items: NeedItem[]; self: string }) {
         );
       })}
     </ul>
+  );
+}
+
+function MessagesSection({
+  rows,
+  storeName,
+  personName,
+  self,
+}: {
+  rows: MessageRow[];
+  storeName: Map<string, string>;
+  personName: Map<string, string>;
+  self: string;
+}) {
+  return (
+    <section>
+      <div className="mb-2.5 flex items-baseline justify-between">
+        <h2 className="section-title">Messages{rows.length ? ` · ${rows.length} new` : ""}</h2>
+        <Link href="/messages" className="text-[13px] font-semibold text-muted">All messages</Link>
+      </div>
+      {rows.length ? (
+        <>
+          <MessageList rows={rows.slice(0, 5)} owner storeName={storeName} personName={personName} back={self} />
+          {rows.length > 5 && (
+            <Link href="/messages" className="mt-2 block text-center text-sm font-semibold text-muted">
+              {rows.length - 5} more
+            </Link>
+          )}
+        </>
+      ) : (
+        <p className="card px-4 py-3.5 text-muted">No new messages from the stores.</p>
+      )}
+    </section>
   );
 }
 
@@ -172,6 +212,7 @@ export default async function NowPage({
   const supabase = await createClient();
   const none = { data: [] as never[] };
 
+  const messagesP = loadMessages({ storeIds: ids, unseenOnly: true, limit: 50 });
   const [employees, closesRes, draftsRes, flagsRes, entriesRes, mineRes, packsRes, binsRes, editsRes, latestRes] =
     await Promise.all([
       listEmployees(),
@@ -219,6 +260,7 @@ export default async function NowPage({
         : none,
     ]);
 
+  const messages = sortForOwner(await messagesP);
   const closes = (closesRes.data ?? []) as NeedClose[];
   const drafts = (draftsRes.data ?? []) as Draft[];
   const flags = (flagsRes.data ?? []) as { store_id: string; close_id: string; bin_no: number | null; kind: string }[];
@@ -286,6 +328,7 @@ export default async function NowPage({
         ),
       )
       .map((s) => ({ store_id: s.id, opens_at: s.opens_at! })),
+    urgentMessages: messages.filter((m) => m.tags.includes("urgent")),
     formatTime,
     formatDay,
     money: formatCents,
@@ -418,6 +461,7 @@ export default async function NowPage({
             <NeedsList items={otherNeeds} self={self} />
           </section>
         )}
+        {messages.length > 0 && <MessagesSection rows={messages} storeName={storeName} personName={personName} self={self} />}
         <AutoRefresh renderedAt={now.getTime()} seconds={120} />
       </>
     );
@@ -465,6 +509,8 @@ export default async function NowPage({
           </div>
         )}
       </section>
+
+      <MessagesSection rows={messages} storeName={storeName} personName={personName} self={self} />
 
       <section>
         <div className="mb-2.5 flex items-baseline justify-between">
