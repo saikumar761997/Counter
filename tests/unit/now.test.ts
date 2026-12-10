@@ -44,10 +44,11 @@ describe("helpers", () => {
     expect(shortName("Dev")).toBe("Dev");
   });
   it("calls a pack almost out at 10% or 5 tickets", () => {
-    expect(almostOut({ last_counted_ticket: 5, pack_size: 30 })).toBe(true);
-    expect(almostOut({ last_counted_ticket: 15, pack_size: 150 })).toBe(true);
-    expect(almostOut({ last_counted_ticket: 16, pack_size: 150 })).toBe(false);
-    expect(almostOut({ last_counted_ticket: 0, pack_size: 150 })).toBe(false);
+    // Next ticket 4 = tickets 004..000 left = 5.
+    expect(almostOut({ last_counted_ticket: 4, pack_size: 30 })).toBe(true);
+    expect(almostOut({ last_counted_ticket: 14, pack_size: 150 })).toBe(true);
+    expect(almostOut({ last_counted_ticket: 15, pack_size: 150 })).toBe(false);
+    expect(almostOut({ last_counted_ticket: 0, pack_size: 150 })).toBe(true);
   });
 });
 

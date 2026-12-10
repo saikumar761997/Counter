@@ -24,7 +24,8 @@ export function ActivateForm({
   const [state, action, pending] = useActionState(activatePack, { error: null } as ActivateState);
   const [price, setPrice] = useState<number | null>(defaultPrice);
   const [size, setSize] = useState(defaultPrice ? String(DEFAULT_SIZE[defaultPrice] ?? "") : "");
-  const [start, setStart] = useState(size);
+  // A full pack of 100 is numbered 099 down to 000, so it starts at 99.
+  const [start, setStart] = useState(size ? String(Number(size) - 1) : "");
   const [startTouched, setStartTouched] = useState(false);
   const [name, setName] = useState(defaultName);
   const [gameNo, setGameNo] = useState("");
@@ -53,9 +54,9 @@ export function ActivateForm({
 
   function pickPrice(p: number) {
     setPrice(p);
-    const s = String(DEFAULT_SIZE[p] ?? "");
-    setSize(s);
-    if (!startTouched) setStart(s);
+    const n = DEFAULT_SIZE[p];
+    setSize(n ? String(n) : "");
+    if (!startTouched) setStart(n ? String(n - 1) : "");
   }
 
   return (
@@ -125,7 +126,7 @@ export function ActivateForm({
             value={size}
             onChange={(e) => {
               setSize(e.target.value);
-              if (!startTouched) setStart(e.target.value);
+              if (!startTouched) setStart(/^\d+$/.test(e.target.value) && Number(e.target.value) > 0 ? String(Number(e.target.value) - 1) : "");
             }}
             className="field"
             inputMode="numeric"
@@ -147,7 +148,7 @@ export function ActivateForm({
           />
         </label>
       </div>
-      <p className="-mt-3 text-sm text-muted">Tickets count down to #1. A full pack starts at its size.</p>
+      <p className="-mt-3 text-sm text-muted">Tickets count down to 000. A full pack of 100 starts at 99.</p>
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium">Game # (optional)</span>

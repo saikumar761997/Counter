@@ -84,10 +84,10 @@ describe("computeBin", () => {
     expect(r.flags[0].kind).toBe("bin_went_up");
   });
 
-  it("pack finished toggle: sold everything left (tickets count down to 1)", () => {
+  it("pack finished toggle: sold everything left (tickets count down to 000)", () => {
     expect(computeBin({ ...base, lastTicket: 6, nowTicket: null, packFinished: true })).toMatchObject({
-      sold: 6,
-      amountCents: 3000,
+      sold: 7,
+      amountCents: 3500,
     });
   });
 
@@ -102,8 +102,8 @@ describe("computeBin", () => {
       nowTicket: 95,
       activation: { oldPriceCents: 500, oldPackFinished: true, newPriceCents: 500, newStartTicket: 100 },
     });
-    expect(r.sold).toBe(4 + 5);
-    expect(r.amountCents).toBe(4500);
+    expect(r.sold).toBe(5 + 5);
+    expect(r.amountCents).toBe(5000);
     expect(r.flags).toEqual([]);
   });
 
@@ -124,7 +124,7 @@ describe("computeBin", () => {
       nowTicket: 48,
       activation: { oldPriceCents: 500, oldPackFinished: true, newPriceCents: 1000, newStartTicket: 50 },
     });
-    expect(r.amountCents).toBe(2 * 500 + 2 * 1000);
+    expect(r.amountCents).toBe(3 * 500 + 2 * 1000);
   });
 
   it("new pack activated in an empty bin", () => {
@@ -144,7 +144,7 @@ describe("computeBin", () => {
       nowTicket: 120,
       activation: { oldPriceCents: 500, oldPackFinished: true, newPriceCents: 500, newStartTicket: 100 },
     });
-    expect(r.sold).toBe(3);
+    expect(r.sold).toBe(4);
     expect(r.flags[0].kind).toBe("bin_went_up");
   });
 

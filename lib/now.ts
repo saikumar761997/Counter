@@ -75,9 +75,9 @@ export function avatarColors(id: string): { bg: string; fg: string } {
   return { bg, fg };
 }
 
-/** Tickets left in a pack: tickets count down to 1 and we store the next one to sell. */
+/** Tickets left in a pack: tickets count down to 000 and we store the next one to sell. */
 export function ticketsLeft(p: { last_counted_ticket: number }): number {
-  return Math.max(0, p.last_counted_ticket);
+  return Math.max(0, p.last_counted_ticket + 1);
 }
 
 export function almostOut(p: { last_counted_ticket: number; pack_size: number }): boolean {

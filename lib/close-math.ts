@@ -146,7 +146,8 @@ export function computeBin(bin: BinInput): BinResult {
     const a = bin.activation;
     assertCents(a.oldPriceCents, `Bin ${bin.binNo} old price`);
     assertCents(a.newPriceCents, `Bin ${bin.binNo} new price`);
-    const oldSold = a.oldPackFinished && isTicket(bin.lastTicket) ? bin.lastTicket : 0;
+    // Tickets are numbered down to 000, so a sold-out pack sold its last count plus ticket 000.
+    const oldSold = a.oldPackFinished && isTicket(bin.lastTicket) ? bin.lastTicket + 1 : 0;
     const now = bin.nowTicket ?? a.newStartTicket; // unchanged = nothing sold from the new pack yet
     let newSold = 0;
     if (!isTicket(now)) {
@@ -175,7 +176,8 @@ export function computeBin(bin: BinInput): BinResult {
   }
 
   if (bin.packFinished) {
-    const sold = bin.lastTicket;
+    // Sold out: every ticket from the last count down to 000.
+    const sold = bin.lastTicket + 1;
     pushUnusual(bin, sold, flags);
     return result(sold, sold * bin.priceCents);
   }

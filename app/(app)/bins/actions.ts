@@ -32,8 +32,9 @@ export async function activatePack(_prev: ActivateState, form: FormData): Promis
   if (!game) return { error: "Enter the game name." };
   if (!price) return { error: "Pick the ticket price." };
   if (!size || size < 1) return { error: "Enter the pack size (tickets in the pack)." };
-  if (!start || start < 1 || start > size) {
-    return { error: `Starting ticket must be between 1 and ${size}.` };
+  // Tickets are numbered down to 000: a full pack of 100 starts at 99.
+  if (!start || start < 1 || start > size - 1) {
+    return { error: `Starting ticket must be between 1 and ${size - 1} (a full pack of ${size} starts at ${size - 1}).` };
   }
   const oldFinished = bin.pack ? str(form, "old_pack") !== "removed" : true;
 
