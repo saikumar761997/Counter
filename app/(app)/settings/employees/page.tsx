@@ -5,9 +5,11 @@ import { listEmployees, listStores } from "@/lib/data";
 import { ROLE_LABEL } from "@/lib/roles";
 import { shortName, duration } from "@/lib/now";
 import { businessDate, formatDay, formatTime } from "@/lib/business-date";
-import { addDays, decimalHours, shiftLabel, weekdayOf } from "@/lib/pay";
+import { addDays, decimalHours, shiftLabel } from "@/lib/pay";
+import { dayGaps, dayRoster } from "@/lib/schedule";
+import { loadSchedule } from "@/lib/schedule-data";
 import { formatCents } from "@/lib/money";
-import { buildPayRows, currentPeriod, listEntries, listRates, listShiftPlan } from "@/lib/people";
+import { buildPayRows, currentPeriod, listEntries, listRates } from "@/lib/people";
 import { Avatar } from "@/components/ui/Avatar";
 import { Notice, type SP } from "@/components/ui/Notice";
 
@@ -21,12 +23,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: SP })
   const now = new Date(nowMs());
   const today = businessDate(now);
   const { period } = await currentPeriod(today);
-  const [employees, stores, entries, rates, plan] = await Promise.all([
+  const [employees, stores, entries, rates, sched] = await Promise.all([
     listEmployees(),
     listStores(),
     listEntries(addDays(period.start, -1), addDays(today, 1)),
     listRates(),
-    listShiftPlan(),
+    loadSchedule(today, addDays(today, 6)),
   ]);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const personName = new Map(employees.map((e) => [e.id, e.full_name]));
@@ -38,8 +40,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: SP })
   const isOwner = me.role === "owner";
 
   const open = entries.filter((e) => !e.clock_out).sort((a, b) => a.clock_in.localeCompare(b.clock_in));
-  const todayIdx = weekdayOf(today);
-  const todayShift = new Map(plan.filter((p) => p.weekday === todayIdx).map((p) => [p.user_id, p]));
+  const todayShift = new Map<string, { starts_at: string; ends_at: string }>();
+  for (const r of dayRoster(today, sched)) for (const p of r.people) if (!p.onLeave) todayShift.set(p.user_id, r.shift);
+  const gapDays = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => dayGaps(d, sched));
+  const weekGaps = gapDays.reduce((a, b) => a + b, 0);
   const active = employees.filter((e) => e.active);
   const inactive = employees.filter((e) => !e.active);
   const periodLabel = `${formatDay(period.start)} – ${formatDay(addDays(period.end, -1))}`;
@@ -64,10 +68,19 @@ export default async function PeoplePage({ searchParams }: { searchParams: SP })
         </Link>
         <Link href="/settings/employees/shifts" className="card flex flex-col gap-1 p-4 active:bg-canvas">
           <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
-            <CalendarDays size={15} aria-hidden /> Shifts
+            <CalendarDays size={15} aria-hidden /> Schedule
           </span>
-          <span className="font-heading text-[26px] leading-tight font-bold tabular-nums">{todayShift.size}</span>
-          <span className="text-[12px] text-muted">planned today</span>
+          {weekGaps > 0 ? (
+            <>
+              <span className="font-heading text-[26px] leading-tight font-bold text-[#d92d20] tabular-nums">{weekGaps}</span>
+              <span className="text-[12px] text-muted">{weekGaps === 1 ? "shift needs" : "shifts need"} someone · 7 days</span>
+            </>
+          ) : (
+            <>
+              <span className="font-heading text-[26px] leading-tight font-bold text-ok">✓</span>
+              <span className="text-[12px] text-muted">{sched.shifts.length ? "all covered · 7 days" : "set up shifts"}</span>
+            </>
+          )}
         </Link>
       </div>
 

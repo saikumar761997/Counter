@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { dayGaps } from "@/lib/schedule";
+import { loadSchedule } from "@/lib/schedule-data";
+import { addDays } from "@/lib/pay";
 import {
   AlertTriangle,
   Boxes,
@@ -217,6 +220,8 @@ export default async function NowPage({
   const none = { data: [] as never[] };
 
   const messagesP = loadMessages({ storeIds: ids, status: "open", limit: 200 });
+  const today = businessDate(now);
+  const schedP = loadSchedule(today, addDays(today, 6));
   const [employees, closesRes, draftsRes, flagsRes, entriesRes, mineRes, packsRes, binsRes, editsRes, latestRes] =
     await Promise.all([
       listEmployees(),
@@ -265,6 +270,12 @@ export default async function NowPage({
     ]);
 
   const messages = sortForOwner(await messagesP);
+  const sched = await schedP;
+  const schedMine = { ...sched, shifts: sched.shifts.filter((x) => managed.has(x.store_id)) };
+  const gapDays = Array.from({ length: 7 }, (_, i) => addDays(today, i))
+    .map((d) => ({ day: d, gaps: dayGaps(d, schedMine) }))
+    .filter((d) => d.gaps > 0);
+  const gapTotal = gapDays.reduce((n, d) => n + d.gaps, 0);
   const closes = (closesRes.data ?? []) as NeedClose[];
   const drafts = (draftsRes.data ?? []) as Draft[];
   const flags = (flagsRes.data ?? []) as { store_id: string; close_id: string; bin_no: number | null; kind: string }[];
@@ -513,6 +524,22 @@ export default async function NowPage({
           </div>
         )}
       </section>
+
+      {gapDays.length > 0 && (
+        <Link
+          href={`/settings/employees/shifts?day=${gapDays[0].day}`}
+          className="-mt-3 flex items-center gap-3 rounded-2xl border border-[#fecdca] bg-[#fef3f2] px-4 py-3 active:opacity-80"
+        >
+          <span aria-hidden>📅</span>
+          <span className="flex-1">
+            <span className="block font-semibold text-[#b42318]">
+              {gapTotal} {gapTotal === 1 ? "shift needs" : "shifts need"} someone this week
+            </span>
+            <span className="block text-[13px] text-[#b42318]/80">First: {formatDay(gapDays[0].day)}. Tap to fill.</span>
+          </span>
+          <ChevronRight size={18} className="text-[#b42318]" aria-hidden />
+        </Link>
+      )}
 
       <MessagesSection rows={messages} storeName={storeName} personName={personName} self={self} />
 
