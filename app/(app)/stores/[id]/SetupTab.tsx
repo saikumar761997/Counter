@@ -28,7 +28,7 @@ export function SetupTab({ store, isOwner }: { store: Store; isOwner: boolean })
           </Link>
         ))}
       </nav>
-      <StoreLocation storeId={store.id} hasLocation={store.lat != null && store.lng != null} radius={store.geofence_m} back={`/stores/${store.id}?tab=setup`} />
+      <StoreLocation storeId={store.id} hasLocation={store.lat != null && store.lng != null} radius={store.geofence_m} back={`/stores/${store.id}/team`} />
     </>
   );
 }

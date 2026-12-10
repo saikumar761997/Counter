@@ -26,7 +26,7 @@ export default async function ShiftSetupPage({ searchParams }: { searchParams: P
   return (
     <>
       {only ? (
-        <Link href={`/stores/${only}?tab=setup`} className="text-sm font-semibold text-muted">← Store</Link>
+        <Link href={`/stores/${only}/team`} className="text-sm font-semibold text-muted">← Store</Link>
       ) : (
         <Link href="/settings/employees/shifts" className="text-sm font-semibold text-muted">← Schedule</Link>
       )}

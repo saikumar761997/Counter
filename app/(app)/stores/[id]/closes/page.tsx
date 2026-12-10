@@ -101,7 +101,7 @@ export default async function StoreDetailPage({
 
   return (
     <>
-      <Link href={`/stores/${id}`} className="text-sm font-semibold text-muted">← {store.name}</Link>
+      <Link href={`/stores/${id}`} className="text-sm font-semibold text-muted">‹ {store.name}</Link>
       <h1 className="font-heading text-[28px] leading-tight font-bold">
         Closes
         <span className="block text-base font-normal text-muted">Last 20 · tolerance ±{formatCents(store.tolerance_cents)}</span>
