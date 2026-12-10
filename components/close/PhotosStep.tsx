@@ -3,24 +3,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check } from "lucide-react";
 import { createBrowser } from "@/lib/supabase/browser";
+import { shrinkPhoto as shrink } from "@/lib/shrink-photo";
 
 const KINDS = [
   { kind: "lottery_case", label: "Lottery case" },
   { kind: "report", label: "Printed reports" },
 ] as const;
-
-/** Shrink to max 1600px JPEG so uploads are quick on store wifi and cheap phones. */
-async function shrink(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not read photo"))), "image/jpeg", 0.8),
-  );
-}
 
 export function PhotosStep({
   orgId,

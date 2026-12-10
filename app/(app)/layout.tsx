@@ -5,12 +5,12 @@ import { TabBar, type Tab } from "@/components/TabBar";
 import { signOut } from "../login/actions";
 
 const STAFF_TABS: Tab[] = [
-  { href: "/", label: "Home", icon: "home", match: ["/"] },
+  { href: "/", label: "Home", icon: "home", match: ["/", "/messages"] },
   { href: "/close", label: "Close", icon: "close", match: ["/close", "/bins"] },
   { href: "/timesheet", label: "Hours", icon: "hours", match: ["/timesheet"] },
 ];
 const MANAGER_TABS: Tab[] = [
-  { href: "/now", label: "Now", icon: "home", match: ["/now", "/close"] },
+  { href: "/now", label: "Now", icon: "home", match: ["/now", "/close", "/messages"] },
   { href: "/stores", label: "Stores", icon: "stores", match: ["/stores"] },
   { href: "/stock", label: "Stock", icon: "stock", match: ["/stock", "/bins"] },
   { href: "/settings/employees", label: "People", icon: "people", match: ["/settings/employees", "/timesheet"] },

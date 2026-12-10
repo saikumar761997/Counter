@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Clock, Flame, MessageSquare, Plus, Vault } from "lucide-react";
+import { ChevronRight, Clock, Flame, MessageSquare, Plus, Send, Vault } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { listStores } from "@/lib/data";
@@ -196,6 +196,17 @@ export default async function HomePage({
           />
         </>
       )}
+
+      <Link href="/messages" className="card flex items-center gap-3 px-4 py-3.5 active:bg-canvas">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#eef4ff] text-accent">
+          <Send size={17} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Message owner</span>
+          <span className="block text-[13px] text-muted">Out of something, broken, delivery came, photos</span>
+        </span>
+        <ChevronRight size={18} className="text-faint" aria-hidden />
+      </Link>
 
       {entry && clockedStore && (
         <section className="card flex flex-col gap-3 p-4">

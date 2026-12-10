@@ -95,7 +95,8 @@ export type NeedItem =
   | { kind: "long"; key: string; tone: Tone; storeId: string; title: string; detail: string; entryId: string; person: string; clockIn: string; suggestedOut: string }
   | { kind: "stock"; key: string; tone: Tone; storeId: string; title: string; detail: string }
   | { kind: "edit"; key: string; tone: Tone; storeId: string; title: string; detail: string; entryId: string }
-  | { kind: "open"; key: string; tone: Tone; storeId: string; title: string; detail: string };
+  | { kind: "open"; key: string; tone: Tone; storeId: string; title: string; detail: string }
+  | { kind: "message"; key: string; tone: Tone; storeId: string; title: string; detail: string };
 
 /** Minutes since midnight in New York. */
 export function nyMinutes(now: Date): number {
@@ -164,6 +165,8 @@ export function buildNeeds(input: {
   emptyBins: { store_id: string; bin_no: number }[];
   edits: EditedEntry[];
   notOpenedStores?: { store_id: string; opens_at: string }[];
+  /** Unseen messages from the counter tagged broken/urgent. */
+  urgentMessages?: { id: string; store_id: string; author_id: string; body: string; created_at: string }[];
   formatTime: (iso: string) => string;
   formatDay: (iso: string) => string;
   money: (cents: number) => string;
@@ -296,6 +299,18 @@ export function buildNeeds(input: {
       storeId: o.store_id,
       title: `${name(o.store_id)} hasn't opened yet`,
       detail: `Opens ${label} · nobody clocked in`,
+    });
+  }
+
+  for (const m of input.urgentMessages ?? []) {
+    const text = m.body.trim().replace(/\s+/g, " ");
+    items.push({
+      kind: "message",
+      key: `msg-${m.id}`,
+      tone: "red",
+      storeId: m.store_id,
+      title: `Something's broken · ${name(m.store_id)}`,
+      detail: `“${text.length > 60 ? `${text.slice(0, 57)}…` : text}” · ${shortName(personName.get(m.author_id))} ${input.formatTime(m.created_at)}`,
     });
   }
 
