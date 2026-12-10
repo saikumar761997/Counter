@@ -13,8 +13,11 @@ const PRESETS = [
 export function ShiftForm({
   storeId,
   shift,
+  only,
 }: {
   storeId: string;
+  /** Set when the page shows one store only. */
+  only?: boolean;
   shift?: { id: string; name: string; start: string; end: string; needed: number };
 }) {
   const [name, setName] = useState(shift?.name ?? "");
@@ -25,6 +28,7 @@ export function ShiftForm({
   return (
     <form action={saveStoreShift} className="flex flex-col gap-3">
       <input type="hidden" name="store_id" value={storeId} />
+      {only && <input type="hidden" name="only" value={storeId} />}
       {shift && <input type="hidden" name="id" value={shift.id} />}
       <input type="hidden" name="needed" value={needed} />
       {!shift && (
