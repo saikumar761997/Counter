@@ -29,6 +29,8 @@ export async function loadMessages(opts: {
   storeIds?: string[];
   status?: "open" | "done" | "all";
   authorId?: string;
+  /** Requests I sent or closed. */
+  mineId?: string;
   limit?: number;
 }): Promise<MessageRow[]> {
   const supabase = await createClient();
@@ -42,6 +44,7 @@ export async function loadMessages(opts: {
   if (opts.status === "open") q = q.is("done_at", null);
   if (opts.status === "done") q = q.not("done_at", "is", null);
   if (opts.authorId) q = q.eq("author_id", opts.authorId);
+  if (opts.mineId) q = q.or(`author_id.eq.${opts.mineId},done_by.eq.${opts.mineId}`);
   const { data } = await q;
   const rows = (data ?? []) as Raw[];
   if (!rows.length) return [];

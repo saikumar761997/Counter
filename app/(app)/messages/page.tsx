@@ -28,7 +28,7 @@ export default async function MessagesPage({
     const defaultStore = (entry?.store_id as string | undefined) ?? me.home_store_id;
     const [open, mineDone] = await Promise.all([
       loadMessages({ storeIds: stores.map((s) => s.id), status: "open", limit: 40 }),
-      loadMessages({ authorId: me.id, status: "done", limit: 10 }),
+      loadMessages({ mineId: me.id, status: "done", limit: 10 }),
     ]);
     return (
       <>
@@ -47,7 +47,7 @@ export default async function MessagesPage({
           <section className="flex flex-col gap-2.5">
             <div>
               <h2 className="section-title">Still open</h2>
-              <p className="text-[13px] text-muted">Still need it? Tap ★ instead of sending it again.</p>
+              <p className="text-[13px] text-muted">Still need it? Tap ★ instead of sending it again. Came in or fixed? Tap Done.</p>
             </div>
             <MessageList rows={open} owner={false} meId={me.id} storeName={storeName} personName={personName} />
           </section>

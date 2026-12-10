@@ -1,10 +1,10 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Send, Star, X } from "lucide-react";
 import { createBrowser } from "@/lib/supabase/browser";
 import { shrinkPhoto } from "@/lib/shrink-photo";
-import { bumpRequest, sendMessage } from "@/app/(app)/messages/actions";
+import { bumpRequest, sendMessage, undoMessage } from "@/app/(app)/messages/actions";
 import { findSimilar } from "@/lib/message-tags";
 
 type StoreOpt = { id: string; name: string };
@@ -29,6 +29,13 @@ export function MessageBox({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  // Undo shows for a few seconds after Send.
+  const [lastSent, setLastSent] = useState<{ id: string; body: string } | null>(null);
+  useEffect(() => {
+    if (!lastSent) return;
+    const t = setTimeout(() => setLastSent(null), 10_000);
+    return () => clearTimeout(t);
+  }, [lastSent]);
   const fileRef = useRef<HTMLInputElement>(null);
   // Same thing already asked at this store? Offer ★ instead of a second message.
   const similar = body.trim().length >= 4 ? findSimilar(body, openRequests.filter((r) => r.store_id === storeId)) : null;
@@ -62,6 +69,7 @@ export function MessageBox({
       const res = await sendMessage({ storeId, body, photoPaths: paths });
       if (res.error) throw new Error(res.error);
       pics.forEach((p) => URL.revokeObjectURL(p.url));
+      if (res.id) setLastSent({ id: res.id, body });
       setBody("");
       setPics([]);
       setSent(true);
@@ -149,7 +157,33 @@ export function MessageBox({
         </button>
       </div>
       {error && <p className="font-medium text-warn">{error}</p>}
-      {sent && !error && <p className="font-medium text-ok">Sent to the owner.</p>}
+      {sent && !error && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-medium text-ok">Sent to the owner.</p>
+          {lastSent && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                const undo = lastSent;
+                setLastSent(null);
+                setBusy(true);
+                const res = await undoMessage(undo.id);
+                setBusy(false);
+                if (res.error) setError(res.error);
+                else {
+                  setBody(undo.body);
+                  setSent(false);
+                  router.refresh();
+                }
+              }}
+              className="min-h-10 rounded-lg px-3 font-semibold text-accent"
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

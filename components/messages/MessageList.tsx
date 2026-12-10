@@ -2,7 +2,7 @@ import { Check, CheckCheck, Star } from "lucide-react";
 import { businessDate, formatDay, formatTime } from "@/lib/business-date";
 import { TAG_LABEL, type MessageTag } from "@/lib/message-tags";
 import { needsLook, type MessageRow } from "@/lib/messages";
-import { bumpRequest, markMessageSeen, replyToRequest, setRequestDone } from "@/app/(app)/messages/actions";
+import { bumpRequest, deleteMyRequest, markMessageSeen, replyToRequest, setRequestDone } from "@/app/(app)/messages/actions";
 
 const TAG_CLS: Record<MessageTag, string> = {
   urgent: "bg-[#fef3f2] text-[#d92d20]",
@@ -179,23 +179,44 @@ export function MessageList({
                 </>
               )
             ) : (
-              <div className="flex items-center justify-between gap-2">
-                <p className={`flex items-center gap-1 text-[13px] ${m.done_at || m.seen_at ? "font-semibold text-ok" : "text-muted"}`}>
-                  {m.done_at ? <CheckCheck size={15} aria-hidden /> : <Check size={14} aria-hidden />}
-                  {m.done_at ? `Done · ${when(m.done_at)}` : m.seen_at ? `Owner saw it · ${when(m.seen_at)}` : `Sent${m.author_id === meId && !m.bumps ? ` · ${when(m.created_at)}` : ""}`}
-                </p>
-                {!m.done_at &&
-                  (bumpedRecently ? (
-                    <span className="text-[13px] font-medium text-amber">★ Starred {when(m.last_bumped_at!)}</span>
-                  ) : (
-                    <form action={bumpRequest}>
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <p className={`flex items-center gap-1 text-[13px] ${m.done_at || m.seen_at ? "font-semibold text-ok" : "text-muted"}`}>
+                    {m.done_at ? <CheckCheck size={15} aria-hidden /> : <Check size={14} aria-hidden />}
+                    {m.done_at
+                      ? `Done${m.done_by === meId ? " by you" : m.done_by ? ` · ${first(personName, m.done_by)}` : ""} · ${when(m.done_at)}`
+                      : m.seen_at
+                        ? `Owner saw it · ${when(m.seen_at)}`
+                        : `Sent${m.author_id === meId && !m.bumps ? ` · ${when(m.created_at)}` : ""}`}
+                  </p>
+                  {bumpedRecently && !m.done_at && <span className="text-[13px] font-medium text-amber">★ Starred {when(m.last_bumped_at!)}</span>}
+                </div>
+                {!m.done_at && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!bumpedRecently && (
+                      <form action={bumpRequest}>
+                        <Hidden m={m} back={back} />
+                        <button className="btn-secondary min-h-10 gap-1.5 px-3.5 text-sm">
+                          <Star size={15} aria-hidden /> Still needed
+                        </button>
+                      </form>
+                    )}
+                    <form action={setRequestDone}>
                       <Hidden m={m} back={back} />
-                      <button className="btn-secondary min-h-10 gap-1.5 px-3.5 text-sm">
-                        <Star size={15} aria-hidden /> Still needed
+                      <input type="hidden" name="done" value="1" />
+                      <button className="btn-secondary min-h-10 gap-1.5 px-3.5 text-sm text-ok">
+                        <Check size={15} aria-hidden /> Done
                       </button>
                     </form>
-                  ))}
-              </div>
+                    {m.author_id === meId && m.replies.length === 0 && (
+                      <form action={deleteMyRequest} className="ml-auto">
+                        <Hidden m={m} back={back} />
+                        <button className="min-h-10 px-2 text-[13px] font-semibold text-muted">Delete</button>
+                      </form>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </li>
         );
