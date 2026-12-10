@@ -6,6 +6,7 @@ import { listEmployees, listManagedStoreIds, listStores } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { loadMessages, needsLook, sortForOwner } from "@/lib/messages";
 import { Notice } from "@/components/ui/Notice";
+import { LiveRefresh } from "@/components/now/LiveRefresh";
 import { MessageBox } from "@/components/messages/MessageBox";
 import { MessageList } from "@/components/messages/MessageList";
 
@@ -32,6 +33,7 @@ export default async function MessagesPage({
     ]);
     return (
       <>
+        <LiveRefresh />
         <Notice msg={msg} error={error} />
         <div>
           <h1 className="font-heading text-[30px] leading-tight font-bold">Message owner</h1>
@@ -83,6 +85,7 @@ export default async function MessagesPage({
 
   return (
     <>
+      <LiveRefresh seconds={30} />
       <Notice msg={msg} error={error} />
       <div>
         <h1 className="font-heading text-[30px] leading-tight font-bold">Requests</h1>
