@@ -21,7 +21,7 @@ function refresh() {
 }
 
 /** Called from the Message owner box after any photos are uploaded. */
-export async function sendMessage(input: { storeId: string; body: string; photoPaths: string[] }): Promise<{ error?: string }> {
+export async function sendMessage(input: { storeId: string; body: string; photoPaths: string[] }): Promise<{ error?: string; id?: string }> {
   const me = await requireProfile();
   const body = (input.body ?? "").trim();
   const paths = (input.photoPaths ?? []).slice(0, 6);
@@ -30,17 +30,44 @@ export async function sendMessage(input: { storeId: string; body: string; photoP
   if (body.length > 1000) return { error: "Keep it under 1,000 characters." };
   if (paths.some((p) => !PHOTO.test(p) || !p.startsWith(`${me.org_id}/${input.storeId}/`))) return { error: "Photo didn't upload. Try again." };
   const supabase = await createClient();
-  const { error } = await supabase.from("owner_messages").insert({
-    org_id: me.org_id,
-    store_id: input.storeId,
-    author_id: me.id,
-    body,
-    photo_paths: paths,
-    tags: tagMessage(body, paths.length),
-  });
+  const { data, error } = await supabase
+    .from("owner_messages")
+    .insert({
+      org_id: me.org_id,
+      store_id: input.storeId,
+      author_id: me.id,
+      body,
+      photo_paths: paths,
+      tags: tagMessage(body, paths.length),
+    })
+    .select("id")
+    .single();
   if (error) return { error: "Couldn't send. Check your signal and try again." };
   refresh();
-  return {};
+  return { id: data.id as string };
+}
+
+/** Undo right after Send (from the Message owner box). */
+export async function undoMessage(id: string): Promise<{ error?: string }> {
+  await requireProfile();
+  if (!UUID.test(id)) return { error: "Couldn't undo." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_my_request", { p_message: id });
+  refresh();
+  return error ? { error: "Couldn't undo. Delete it from the list below." } : {};
+}
+
+/** Staff: delete my own request while it's open and the owner hasn't replied. */
+export async function deleteMyRequest(form: FormData) {
+  await requireProfile();
+  const id = String(form.get("message_id") ?? "");
+  const to = backTo(form, "/messages");
+  if (!UUID.test(id)) go(to);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_my_request", { p_message: id });
+  refresh();
+  if (error) go(to, { error: error.message.includes("replied") ? "The owner already replied, so it can't be deleted. Tap Done if it's finished." : "Couldn't delete it. Try again." });
+  go(to, { msg: "Deleted." });
 }
 
 /** Staff: ★ Still needed, instead of sending the same request again. */
@@ -68,9 +95,9 @@ export async function markMessageSeen(form: FormData) {
   go(backTo(form, "/messages"));
 }
 
-/** Owner/manager: Done, or Reopen. */
+/** Anyone at the store: Done. Owner/manager only: Reopen (checked in the database). */
 export async function setRequestDone(form: FormData) {
-  await requireProfile("manager");
+  const me = await requireProfile();
   const id = String(form.get("message_id") ?? "");
   const done = String(form.get("done") ?? "1") === "1";
   if (UUID.test(id)) {
@@ -78,7 +105,7 @@ export async function setRequestDone(form: FormData) {
     await supabase.rpc("set_request_done", { p_message: id, p_done: done });
   }
   refresh();
-  go(backTo(form, "/messages"));
+  go(backTo(form, "/messages"), me.role === "cashier" || me.role === "shift_lead" ? { msg: "Marked done. Thanks!" } : undefined);
 }
 
 /** Owner/manager: reply on a request. "Reply & done" also closes it. */
