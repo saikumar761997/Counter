@@ -1,134 +1,241 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MessageSquare, Pencil, Phone } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
-import {
-  canManageEmployee,
-  getEmployee,
-  listAccess,
-  listActiveCovers,
-  listManagedStoreIds,
-  listStores,
-} from "@/lib/data";
+import { canManageEmployee, getEmployee, listAccess, listManagedStoreIds, listStores } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL } from "@/lib/roles";
+import { businessDate, formatDay, formatTime } from "@/lib/business-date";
+import { addDays, decimalHours, entryMinutes, hm, payCents, periodFor, shiftLabel, shiftMinutes, splitOvertime, WEEKDAYS } from "@/lib/pay";
+import { formatCents } from "@/lib/money";
+import { currentPeriod, displayPhone, listEntries, listRates, listShiftPlan } from "@/lib/people";
+import { Avatar } from "@/components/ui/Avatar";
 import { Notice, type SP } from "@/components/ui/Notice";
-import { endCover, grantCover, setEmployeeActive, updateEmployee } from "../../actions";
-import { AccessFields } from "../AccessFields";
-import { ResetPin } from "./ResetPin";
 
-const timeFmt = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  weekday: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
+function nowMs(): number {
+  return Date.now();
+}
 
-export default async function EmployeePage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: SP;
-}) {
+type CloseRow = { id: string; store_id: string; business_date: string; balanced: boolean | null };
+
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const me = await requireProfile("manager");
   const { id } = await params;
   const { msg, error } = await searchParams;
   const emp = await getEmployee(id);
   if (!emp) notFound();
 
-  const [managed, allStores, access, covers] = await Promise.all([
+  const now = new Date(nowMs());
+  const today = businessDate(now);
+  const { period, settings } = await currentPeriod(today);
+  const prev = periodFor(addDays(period.start, -1), settings.anchor, settings.kind);
+  const supabase = await createClient();
+  const [managed, stores, access, entries, rates, plan, closesRes] = await Promise.all([
     listManagedStoreIds(me.id, me.role),
     listStores(),
     listAccess(id),
-    listActiveCovers(id),
+    listEntries(prev.start, addDays(today, 1), id),
+    listRates(),
+    listShiftPlan(id),
+    supabase
+      .from("closes")
+      .select("id, store_id, business_date, balanced")
+      .eq("submitted_by", id)
+      .eq("status", "submitted")
+      .order("submitted_at", { ascending: false })
+      .limit(5),
   ]);
+  const closes = (closesRes.data ?? []) as CloseRow[];
+  const flagsRes = closes.length
+    ? await supabase.from("flags").select("close_id, bin_no").in("close_id", closes.map((c) => c.id)).neq("status", "superseded").not("bin_no", "is", null)
+    : { data: [] };
+  const binFlags = new Map<string, number>();
+  for (const f of (flagsRes.data ?? []) as { close_id: string }[]) binFlags.set(f.close_id, (binFlags.get(f.close_id) ?? 0) + 1);
+
   const canEdit = canManageEmployee(me, emp, managed);
-  const stores = allStores.filter((s) => managed.has(s.id) && s.active);
-  const storeName = new Map(allStores.map((s) => [s.id, s.name]));
-  const allowed = new Set(access.filter((a) => a.kind === "allowed").map((a) => a.store_id));
-  const manages = new Set(access.filter((a) => a.kind === "manages").map((a) => a.store_id));
-  const login = emp.email ?? emp.phone ?? "—";
+  const isOwner = me.role === "owner";
+  const storeName = new Map(stores.map((s) => [s.id, s.name]));
+  const otherStores = access.filter((a) => a.kind === "allowed").map((a) => storeName.get(a.store_id)).filter(Boolean);
+  const phone = displayPhone(emp);
+  const rate = rates.get(id) ?? null;
+  const thisT = splitOvertime(entries, period, now);
+  const prevT = splitOvertime(entries, prev, now);
+  const openEntry = entries.find((e) => !e.clock_out);
+  const recent = [...entries].reverse().slice(0, 8);
+  const planByDay = new Map(plan.map((p) => [p.weekday, p]));
+  const plannedMin = plan.reduce((sum, p) => sum + shiftMinutes(p), 0);
 
   return (
     <>
-      <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
-      <div>
-        <h1 className="font-heading text-[28px] leading-tight font-bold">{emp.full_name}</h1>
-        <p className="text-muted">
-          {emp.active ? ROLE_LABEL[emp.role] : "Deactivated"} · {login}
-        </p>
+      <div className="flex items-center justify-between">
+        <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
+        {canEdit && (
+          <Link href={`/settings/employees/${id}/edit`} className="flex items-center gap-1.5 text-sm font-semibold text-accent">
+            <Pencil size={15} aria-hidden /> Edit
+          </Link>
+        )}
       </div>
+
+      <section className="flex items-center gap-4">
+        <Avatar id={emp.id} name={emp.full_name} size="size-16 text-xl" />
+        <div className="min-w-0">
+          <h1 className="font-heading text-[26px] leading-tight font-bold">{emp.full_name}</h1>
+          <p className="text-[14px] text-muted">
+            {emp.active ? ROLE_LABEL[emp.role] : "Deactivated"}
+            {emp.home_store_id && storeName.has(emp.home_store_id) ? ` · ${storeName.get(emp.home_store_id)}` : ""}
+            {otherStores.length ? ` (+ ${otherStores.join(", ")})` : ""}
+          </p>
+          {openEntry && (
+            <p className="mt-1 text-[13px] font-semibold text-ok">
+              On shift at {storeName.get(openEntry.store_id) ?? "store"} since {formatTime(openEntry.clock_in)}
+            </p>
+          )}
+        </div>
+      </section>
       <Notice msg={msg} error={error} />
 
-      {!canEdit ? (
-        <p className="text-muted">
-          {emp.id === me.id ? "This is you." : "You can view this employee but not change them."}
-        </p>
+      {phone ? (
+        <div className="grid grid-cols-2 gap-3">
+          <a href={`tel:${phone.e164}`} className="btn-secondary flex items-center justify-center gap-2">
+            <Phone size={17} aria-hidden /> Call
+          </a>
+          <a href={`sms:${phone.e164}`} className="btn-secondary flex items-center justify-center gap-2">
+            <MessageSquare size={17} aria-hidden /> Text
+          </a>
+          <p className="col-span-2 -mt-1 text-center text-[13px] text-muted">{phone.pretty}</p>
+        </div>
       ) : (
-        <>
-          <form action={updateEmployee} className="flex flex-col gap-4">
-            <input type="hidden" name="id" value={emp.id} />
-            <label className="flex flex-col gap-1">
-              <span className="text-sm font-medium">Full name</span>
-              <input name="full_name" defaultValue={emp.full_name} className="field" />
-            </label>
-            <AccessFields
-              stores={stores}
-              role={emp.role}
-              home={emp.home_store_id}
-              allowed={[...allowed]}
-              manages={[...manages]}
-              isOwner={me.role === "owner"}
-            />
-            <button className="btn-primary">Save</button>
-          </form>
-
-          <section className="flex flex-col gap-3 card p-4">
-            <h2 className="section-title">Cover one shift</h2>
-            {covers.map((c) => (
-              <form key={c.id} action={endCover} className="flex items-center justify-between gap-2">
-                <input type="hidden" name="id" value={emp.id} />
-                <input type="hidden" name="cover_id" value={c.id} />
-                <span>
-                  {storeName.get(c.store_id) ?? "Store"} until {timeFmt.format(new Date(c.expires_at))} or clock-out
-                </span>
-                <button className="btn-ghost text-warn">End</button>
-              </form>
-            ))}
-            <form action={grantCover} className="flex flex-col gap-2">
-              <input type="hidden" name="id" value={emp.id} />
-              <select name="store_id" required defaultValue="" className="field bg-white">
-                <option value="" disabled>
-                  Pick a store
-                </option>
-                {stores
-                  .filter((s) => s.id !== emp.home_store_id && !allowed.has(s.id))
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-              </select>
-              <button className="btn-secondary">Grant cover</button>
-            </form>
-          </section>
-
-          <section className="flex flex-col gap-3 card p-4">
-            <h2 className="section-title">Account</h2>
-            <p className="text-sm text-muted">Sign-in: {login}</p>
-            <ResetPin id={emp.id} />
-            <form action={setEmployeeActive}>
-            <input type="hidden" name="id" value={emp.id} />
-            <input type="hidden" name="active" value={emp.active ? "false" : "true"} />
-            <button
-              className={`flex min-h-12 w-full items-center justify-center rounded-2xl border bg-white font-semibold ${emp.active ? "border-warn text-warn" : "border-ok text-ok"}`}
-            >
-              {emp.active ? "Deactivate now" : "Reactivate"}
-            </button>
-            </form>
-            {emp.active && <p className="text-sm text-muted">Deactivating signs them out everywhere right away.</p>}
-          </section>
-        </>
+        canEdit && (
+          <Link href={`/settings/employees/${id}/edit`} className="card px-4 py-3 text-[14px] font-semibold text-accent">
+            + Add their phone number
+          </Link>
+        )
       )}
+
+      <section className="card p-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="section-title">This pay period</h2>
+          <span className="text-[12px] text-muted">
+            {formatDay(period.start)} – {formatDay(addDays(period.end, -1))}
+          </span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-2">
+          <span>
+            <span className="font-heading text-[32px] font-bold tabular-nums">{decimalHours(thisT.totalMin)}</span>
+            <span className="ml-1 text-[13px] text-muted">hours</span>
+          </span>
+          {isOwner && rate !== null && (
+            <span>
+              <span className="font-heading text-[32px] font-bold tabular-nums">{formatCents(payCents(thisT, rate))}</span>
+              <span className="ml-1 text-[13px] text-muted">pay so far</span>
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-[13px] text-muted">
+          {thisT.otMin > 0 && <span className="font-semibold text-amber">{hm(thisT.otMin)} overtime · </span>}
+          Last period {decimalHours(prevT.totalMin)} h
+          {isOwner && rate !== null ? ` · ${formatCents(payCents(prevT, rate))}` : ""}
+          {isOwner && (rate !== null ? ` · ${formatCents(rate)}/hr` : "")}
+        </p>
+        {isOwner && rate === null && canEdit && (
+          <Link href={`/settings/employees/${id}/edit`} className="mt-2 inline-block text-[14px] font-semibold text-accent">
+            Set hourly rate to see pay
+          </Link>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-2.5 flex items-baseline justify-between">
+          <h2 className="section-title">Weekly shifts</h2>
+          {canEdit && (
+            <Link href={`/settings/employees/${id}/shifts`} className="text-[13px] font-semibold text-accent">
+              Change
+            </Link>
+          )}
+        </div>
+        <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+          {WEEKDAYS.map((d, i) => {
+            const p = planByDay.get(i);
+            return (
+              <li key={d} className="flex min-h-11 items-center gap-3 px-4">
+                <span className="w-10 font-semibold">{d}</span>
+                {p ? (
+                  <>
+                    <span className="flex-1 text-[14px]">{storeName.get(p.store_id) ?? "Store"}</span>
+                    <span className="font-semibold tabular-nums">{shiftLabel(p)}</span>
+                  </>
+                ) : (
+                  <span className="flex-1 text-[14px] text-faint">Off</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {plan.length > 0 && <p className="mt-1.5 px-1 text-[13px] text-muted">{decimalHours(plannedMin).replace(/\.00$/, "")} hours planned a week</p>}
+      </section>
+
+      <section>
+        <h2 className="section-title mb-2.5">Recent shifts</h2>
+        {recent.length ? (
+          <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+            {recent.map((e) => (
+              <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">
+                    {formatDay(e.clock_in)} · {formatTime(e.clock_in)} – {e.clock_out ? formatTime(e.clock_out) : "now"}
+                  </span>
+                  <span className="block text-[13px] text-muted">
+                    {storeName.get(e.store_id) ?? "Store"}
+                    {e.edited_at && (
+                      <span className="text-amber">
+                        {" "}
+                        · edited{e.orig_clock_in ? `, was ${formatTime(e.orig_clock_in)}` : ""}
+                        {e.orig_clock_out ? ` – ${formatTime(e.orig_clock_out)}` : ""}
+                      </span>
+                    )}
+                    {e.added_by_employee && !e.edited_at && <span className="text-amber"> · added by them</span>}
+                  </span>
+                </span>
+                <span className="font-heading font-bold tabular-nums">{decimalHours(entryMinutes(e, now))}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="card px-4 py-3.5 text-muted">No shifts in the last two pay periods.</p>
+        )}
+        <Link href="/timesheet" className="mt-1.5 inline-block px-1 text-[13px] font-semibold text-muted">
+          All timesheets →
+        </Link>
+      </section>
+
+      <section>
+        <h2 className="section-title mb-2.5">Closes they submitted</h2>
+        {closes.length ? (
+          <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+            {closes.map((c) => {
+              const n = binFlags.get(c.id) ?? 0;
+              const clean = c.balanced !== false && n === 0;
+              return (
+                <li key={c.id}>
+                  <Link href={`/close/${c.id}/review`} className="flex min-h-12 items-center gap-3 px-4 active:bg-canvas">
+                    <span className="flex-1">
+                      <span className="font-semibold">{formatDay(c.business_date)}</span>
+                      <span className="text-[13px] text-muted"> · {storeName.get(c.store_id) ?? "Store"}</span>
+                    </span>
+                    {clean ? (
+                      <span className="pill bg-[#ecfdf3] text-ok">Clean</span>
+                    ) : (
+                      <span className="pill bg-[#fffaeb] text-amber">{n ? `${n} bin${n === 1 ? "" : "s"} to check` : "Off balance"}</span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="card px-4 py-3.5 text-muted">No closes yet.</p>
+        )}
+      </section>
     </>
   );
 }

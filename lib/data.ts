@@ -24,6 +24,8 @@ export type Employee = {
   full_name: string;
   email: string | null;
   phone: string | null;
+  /** Number to call/text, if different from the sign-in phone. */
+  contact_phone: string | null;
   role: Role;
   active: boolean;
   home_store_id: string | null;
@@ -41,7 +43,7 @@ export type CoverGrant = {
 };
 
 const STORE_COLS = "id, number, name, address, lat, lng, geofence_m, tolerance_cents, change_safe_units, opens_at, open_alert_minutes, active";
-const EMP_COLS = "id, full_name, email, phone, role, active, home_store_id";
+const EMP_COLS = "id, full_name, email, phone, contact_phone, role, active, home_store_id";
 
 /** Stores the caller can see (RLS decides). */
 export async function listStores(): Promise<Store[]> {

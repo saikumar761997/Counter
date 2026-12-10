@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { resetPin, type PinState } from "../../actions";
+import { resetPin, type PinState } from "../../../actions";
 
 export function ResetPin({ id }: { id: string }) {
   const [state, action, pending] = useActionState(resetPin, { error: null } as PinState);
