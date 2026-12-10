@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { fixPack, renumberBin, setBinRemoved } from "./actions";
+import { fixPack, renumberBin, setBinGame, setBinRemoved } from "./actions";
 
 const PRICES = [1, 2, 3, 5, 10, 20, 25, 30, 50];
 
@@ -9,15 +9,18 @@ type Props = {
   binId: string;
   binNo: number;
   pack: { id: string; name: string; price: number } | null;
+  /** The game the bin carries when no pack is started yet. */
+  game?: { name: string; price: number };
 };
 
 /** Manager sheet: change a bin's number, fix the game name or price in it, or remove the bin. */
-export function BinEdit({ binId, binNo, pack }: Props) {
+export function BinEdit({ binId, binNo, pack, game: binGame }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [no, setNo] = useState(String(binNo));
-  const [game, setGame] = useState(pack?.name ?? "");
-  const [price, setPrice] = useState(pack?.price ?? 0);
+  const initial = pack ?? binGame ?? { name: "", price: 0 };
+  const [game, setGame] = useState(initial.name);
+  const [price, setPrice] = useState(initial.price);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -40,6 +43,9 @@ export function BinEdit({ binId, binNo, pack }: Props) {
       if (pack && (game.trim() !== pack.name || price !== pack.price)) {
         if (!game.trim()) return setError("Type the game name.");
         const r = await fixPack(pack.id, game.trim(), price);
+        if (r.error) return setError(r.error);
+      } else if (!pack && (game.trim() !== initial.name || price !== initial.price) && (game.trim() || price)) {
+        const r = await setBinGame(binId, game, price);
         if (r.error) return setError(r.error);
       }
       router.refresh();
@@ -81,7 +87,7 @@ export function BinEdit({ binId, binNo, pack }: Props) {
                 autoComplete="off"
               />
             </label>
-            {pack && (
+            {(
               <>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-sm font-semibold">Game name</span>

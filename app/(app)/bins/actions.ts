@@ -49,6 +49,8 @@ export async function activatePack(_prev: ActivateState, form: FormData): Promis
     p_close_id: closeId || null,
   });
   if (error) return { error: error.message };
+  // The bin now carries this game: the next New pack starts from it.
+  await supabase.from("bins").update({ game_name: game, price_cents: price * 100 }).eq("id", binId);
   // Scanned on activation: remember the barcode so later scans find this bin by themselves.
   const packNo = str(form, "pack_no");
   const gameNo = str(form, "game_no");
@@ -173,6 +175,19 @@ export async function setBinRemoved(binId: string, removed: boolean): Promise<{ 
   await requireProfile("manager");
   const supabase = await createClient();
   const { error } = await supabase.from("bins").update({ active: !removed }).eq("id", binId);
+  if (error) return { error: "Couldn't save. Try again." };
+  revalidatePath("/bins");
+  return { error: null };
+}
+
+/** Set the game a bin carries before any pack is started (manager and up). */
+export async function setBinGame(binId: string, gameName: string, price: number): Promise<{ error: string | null }> {
+  await requireProfile("manager");
+  const name = gameName.trim();
+  if (!name) return { error: "Type the game name." };
+  if (!price || price < 1 || price > 100) return { error: "Pick the ticket price." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("bins").update({ game_name: name.slice(0, 80), price_cents: Math.round(price * 100) }).eq("id", binId);
   if (error) return { error: "Couldn't save. Try again." };
   revalidatePath("/bins");
   return { error: null };

@@ -19,6 +19,9 @@ export type BinRow = {
   store_id: string;
   bin_no: number;
   active: boolean;
+  /** The game this bin carries (set up before any pack, or the last pack's game). */
+  game_name: string | null;
+  price_cents: number | null;
   pack: Pack | null;
 };
 
@@ -31,7 +34,7 @@ const PACK_COLS =
 export async function listBins(storeId: string): Promise<BinRow[]> {
   const supabase = await createClient();
   const [{ data: bins, error }, { data: packs }] = await Promise.all([
-    supabase.from("bins").select("id, store_id, bin_no, active").eq("store_id", storeId).order("bin_no"),
+    supabase.from("bins").select("id, store_id, bin_no, active, game_name, price_cents").eq("store_id", storeId).order("bin_no"),
     supabase.from("packs").select(PACK_COLS).eq("store_id", storeId).eq("status", "active"),
   ]);
   if (error) throw error;
@@ -43,7 +46,7 @@ export async function getBin(binId: string): Promise<BinRow | null> {
   const supabase = await createClient();
   const { data: bin } = await supabase
     .from("bins")
-    .select("id, store_id, bin_no, active")
+    .select("id, store_id, bin_no, active, game_name, price_cents")
     .eq("id", binId)
     .maybeSingle();
   if (!bin) return null;
