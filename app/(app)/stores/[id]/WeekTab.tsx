@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { canManageEmployee, listEmployees, listStores, type Store } from "@/lib/data";
 import type { Profile } from "@/lib/auth";
-import { businessDate, formatDay } from "@/lib/business-date";
+import { businessDate, formatDay, formatTime } from "@/lib/business-date";
 import { addDays, shiftLabel, weekdayOf } from "@/lib/pay";
 import { candidates, dayGaps, dayRoster, onLeave, weekMinutes } from "@/lib/schedule";
 import { loadSchedule, storesByPerson } from "@/lib/schedule-data";
@@ -53,6 +53,7 @@ export async function WeekTab({ store, me, managed, day: wanted, now }: { store:
         onLeave: p.onLeave,
         leaveId: p.onLeave ? (onLeave(data.leaves, p.user_id, day)?.id ?? null) : null,
         oneDay: p.oneDay,
+        clockedIn: p.clockedIn ? formatTime(p.clockedIn) : null,
       })),
       candidates: candidates(r.shift, day, roster, people, week, data.leaves, shortName).map((cd) => ({ ...cd, phone: person(cd.id).phone, color: avatarColors(cd.id) })),
     }));
