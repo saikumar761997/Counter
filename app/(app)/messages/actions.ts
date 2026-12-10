@@ -8,6 +8,18 @@ import { tagMessage } from "@/lib/message-tags";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PHOTO = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/i;
 
+function backTo(form: FormData, fallback: string): string {
+  const back = String(form.get("back") ?? "");
+  return back.startsWith("/") && !back.startsWith("//") ? back : fallback;
+}
+function go(path: string, params?: Record<string, string>): never {
+  redirect(params ? `${path}${path.includes("?") ? "&" : "?"}${new URLSearchParams(params).toString()}` : path);
+}
+function refresh() {
+  revalidatePath("/now");
+  revalidatePath("/messages");
+}
+
 /** Called from the Message owner box after any photos are uploaded. */
 export async function sendMessage(input: { storeId: string; body: string; photoPaths: string[] }): Promise<{ error?: string }> {
   const me = await requireProfile();
@@ -27,22 +39,61 @@ export async function sendMessage(input: { storeId: string; body: string; photoP
     tags: tagMessage(body, paths.length),
   });
   if (error) return { error: "Couldn't send. Check your signal and try again." };
-  revalidatePath("/messages");
-  revalidatePath("/now");
+  refresh();
   return {};
+}
+
+/** Staff: ★ Still needed, instead of sending the same request again. */
+export async function bumpRequest(form: FormData) {
+  await requireProfile();
+  const id = String(form.get("message_id") ?? "");
+  const to = backTo(form, "/messages");
+  if (!UUID.test(id)) go(to);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("bump_request", { p_message: id });
+  refresh();
+  if (error) go(to, { error: error.message.includes("hour") ? "Already starred in the last hour. The owner sees it." : "Couldn't star it. Try again." });
+  go(to, { msg: "Starred. It's back on top for the owner." });
 }
 
 /** Owner/manager taps "Got it". */
 export async function markMessageSeen(form: FormData) {
   await requireProfile("manager");
   const id = String(form.get("message_id") ?? "");
-  const back = String(form.get("back") ?? "/now");
-  const to = back.startsWith("/") && !back.startsWith("//") ? back : "/now";
   if (UUID.test(id)) {
     const supabase = await createClient();
     await supabase.rpc("mark_message_seen", { p_message: id });
   }
-  revalidatePath("/now");
-  revalidatePath("/messages");
-  redirect(to);
+  refresh();
+  go(backTo(form, "/messages"));
+}
+
+/** Owner/manager: Done, or Reopen. */
+export async function setRequestDone(form: FormData) {
+  await requireProfile("manager");
+  const id = String(form.get("message_id") ?? "");
+  const done = String(form.get("done") ?? "1") === "1";
+  if (UUID.test(id)) {
+    const supabase = await createClient();
+    await supabase.rpc("set_request_done", { p_message: id, p_done: done });
+  }
+  refresh();
+  go(backTo(form, "/messages"));
+}
+
+/** Owner/manager: reply on a request. "Reply & done" also closes it. */
+export async function replyToRequest(form: FormData) {
+  await requireProfile("manager");
+  const id = String(form.get("message_id") ?? "");
+  const body = String(form.get("body") ?? "").trim();
+  const to = backTo(form, "/messages");
+  if (!UUID.test(id)) go(to);
+  if (!body) go(to, { error: "Write a reply first." });
+  if (body.length > 500) go(to, { error: "Keep replies under 500 characters." });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reply_to_request", { p_message: id, p_body: body });
+  if (!error && form.get("and_done") === "1") await supabase.rpc("set_request_done", { p_message: id, p_done: true });
+  refresh();
+  if (error) go(to, { error: "Couldn't send the reply. Try again." });
+  go(to);
 }

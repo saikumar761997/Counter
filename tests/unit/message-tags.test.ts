@@ -28,3 +28,22 @@ describe("tagMessage", () => {
     expect(tagMessage("we need more lids")).toEqual(["stock"]);
   });
 });
+
+import { findSimilar } from "@/lib/message-tags";
+
+describe("findSimilar", () => {
+  const open = [
+    { id: 1, body: "out of Marlboro Smooth regulars" },
+    { id: 2, body: "ATM not working" },
+    { id: 3, body: "Coke came" },
+  ];
+  it("finds the same ask even when spelled differently", () => {
+    expect(findSimilar("still no malboro smooth", open)?.id).toBe(1);
+    expect(findSimilar("atm down again", open)?.id).toBe(2);
+  });
+  it("ignores unrelated messages", () => {
+    expect(findSimilar("customer wants Juul pods", open)).toBeNull();
+    expect(findSimilar("out of", open)).toBeNull();
+    expect(findSimilar("Marlboro Red 100s low", open)).toBeNull();
+  });
+});

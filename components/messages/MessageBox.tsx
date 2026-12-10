@@ -1,15 +1,27 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Send, X } from "lucide-react";
+import { Camera, Send, Star, X } from "lucide-react";
 import { createBrowser } from "@/lib/supabase/browser";
 import { shrinkPhoto } from "@/lib/shrink-photo";
-import { sendMessage } from "@/app/(app)/messages/actions";
+import { bumpRequest, sendMessage } from "@/app/(app)/messages/actions";
+import { findSimilar } from "@/lib/message-tags";
 
 type StoreOpt = { id: string; name: string };
 type Pic = { file: File; url: string };
+type OpenReq = { id: string; store_id: string; body: string; bumps: number };
 
-export function MessageBox({ orgId, stores, defaultStoreId }: { orgId: string; stores: StoreOpt[]; defaultStoreId: string | null }) {
+export function MessageBox({
+  orgId,
+  stores,
+  defaultStoreId,
+  openRequests = [],
+}: {
+  orgId: string;
+  stores: StoreOpt[];
+  defaultStoreId: string | null;
+  openRequests?: OpenReq[];
+}) {
   const router = useRouter();
   const [storeId, setStoreId] = useState(defaultStoreId ?? stores[0]?.id ?? "");
   const [body, setBody] = useState("");
@@ -18,6 +30,8 @@ export function MessageBox({ orgId, stores, defaultStoreId }: { orgId: string; s
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Same thing already asked at this store? Offer ★ instead of a second message.
+  const similar = body.trim().length >= 4 ? findSimilar(body, openRequests.filter((r) => r.store_id === storeId)) : null;
 
   function addPhotos(files: FileList | null) {
     if (!files) return;
@@ -89,6 +103,21 @@ export function MessageBox({ orgId, stores, defaultStoreId }: { orgId: string; s
         placeholder="e.g. out of Marlboro Smooth, ATM not working, Coke came"
         className="field py-3 text-base"
       />
+      {similar && (
+        <div className="flex flex-col gap-2 rounded-xl bg-[#fffaeb] p-3">
+          <p className="text-sm text-[#93370d]">
+            Already asked: <span className="font-semibold">“{similar.body}”</span>
+            {similar.bumps ? ` · ★ ${similar.bumps}` : ""}. Star it so the owner sees it&apos;s still needed.
+          </p>
+          <form action={bumpRequest}>
+            <input type="hidden" name="message_id" value={similar.id} />
+            <input type="hidden" name="back" value="/messages" />
+            <button className="btn-secondary min-h-10 w-full gap-1.5 text-sm">
+              <Star size={15} aria-hidden /> Still needed
+            </button>
+          </form>
+        </div>
+      )}
       {pics.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {pics.map((p, i) => (
