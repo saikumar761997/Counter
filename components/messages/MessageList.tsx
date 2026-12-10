@@ -1,8 +1,8 @@
-import { Check, CheckCheck } from "lucide-react";
+import { Check, CheckCheck, Star } from "lucide-react";
 import { businessDate, formatDay, formatTime } from "@/lib/business-date";
 import { TAG_LABEL, type MessageTag } from "@/lib/message-tags";
-import type { MessageRow } from "@/lib/messages";
-import { markMessageSeen } from "@/app/(app)/messages/actions";
+import { needsLook, type MessageRow } from "@/lib/messages";
+import { bumpRequest, markMessageSeen, replyToRequest, setRequestDone } from "@/app/(app)/messages/actions";
 
 const TAG_CLS: Record<MessageTag, string> = {
   urgent: "bg-[#fef3f2] text-[#d92d20]",
@@ -15,81 +15,191 @@ const TAG_CLS: Record<MessageTag, string> = {
 function when(iso: string): string {
   return businessDate(iso) === businessDate(new Date().toISOString()) ? formatTime(iso) : `${formatDay(iso)} ${formatTime(iso)}`;
 }
+function nowMs(): number {
+  return Date.now();
+}
+const first = (m: Map<string, string>, id: string | null) => m.get(id ?? "")?.split(" ")[0] ?? "";
+
+function Hidden({ m, back }: { m: MessageRow; back: string }) {
+  return (
+    <>
+      <input type="hidden" name="message_id" value={m.id} />
+      <input type="hidden" name="back" value={back} />
+    </>
+  );
+}
+
+function Stars({ m }: { m: MessageRow }) {
+  if (!m.bumps) return null;
+  return (
+    <span className="pill bg-[#fffaeb] text-amber">
+      <Star size={12} fill="currentColor" aria-hidden /> {m.bumps}
+    </span>
+  );
+}
 
 /**
- * One list for both sides. Owner view: who, which store, tags and a Got it button.
- * Cashier view: just their message and whether the owner has seen it.
+ * Requests to the owner, for both sides.
+ * Owner/manager: who, store, tags, ★ count, replies, and Got it / Done / Reply.
+ * Staff: the request, owner replies, where it stands, and ★ Still needed.
  */
 export function MessageList({
   rows,
   owner,
+  meId,
   storeName,
   personName,
-  back,
+  back = "/messages",
 }: {
   rows: MessageRow[];
   owner: boolean;
+  meId?: string;
   storeName: Map<string, string>;
   personName: Map<string, string>;
   back?: string;
 }) {
   return (
     <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
-      {rows.map((m) => (
-        <li key={m.id} className="flex flex-col gap-2 px-4 py-3.5">
-          {owner && (
-            <div className="flex items-center justify-between gap-2 text-[13px] text-muted">
-              <span className="truncate">
-                <span className="font-semibold text-ink">{personName.get(m.author_id)?.split(" ")[0] ?? "Someone"}</span> ·{" "}
-                {storeName.get(m.store_id) ?? "Store"} · {when(m.created_at)}
-              </span>
-              {m.tags.length > 0 && (
+      {rows.map((m) => {
+        const fresh = owner && needsLook(m);
+        const bumpedRecently = !!m.last_bumped_at && nowMs() - new Date(m.last_bumped_at).getTime() < 3_600_000;
+        return (
+          <li key={m.id} className={`flex flex-col gap-2 px-4 py-3.5 ${fresh ? "bg-[#fcfcfd]" : ""}`}>
+            {owner ? (
+              <div className="flex items-center justify-between gap-2 text-[13px] text-muted">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {fresh && <i className="size-2 shrink-0 rounded-full bg-accent" aria-label="New" />}
+                  <span className="truncate">
+                    <span className="font-semibold text-ink">{first(personName, m.author_id) || "Someone"}</span> · {storeName.get(m.store_id) ?? "Store"} ·{" "}
+                    {when(m.created_at)}
+                  </span>
+                </span>
                 <span className="flex shrink-0 gap-1">
+                  <Stars m={m} />
                   {m.tags.map((t) => (
                     <span key={t} className={`pill ${TAG_CLS[t]}`}>
                       {TAG_LABEL[t]}
                     </span>
                   ))}
                 </span>
-              )}
-            </div>
-          )}
-          {m.body && <p className="whitespace-pre-wrap font-medium">{m.body}</p>}
-          {m.photos.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {m.photos.map((p, i) =>
-                p.url ? (
-                  <a key={p.path} href={p.url} target="_blank" rel="noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt={`Photo ${i + 1}`} className="size-20 rounded-lg object-cover" />
-                  </a>
-                ) : null,
-              )}
-            </div>
-          )}
-          {owner ? (
-            m.seen_at ? (
-              <p className="flex items-center gap-1 text-[13px] text-muted">
-                <Check size={14} aria-hidden /> Got it · {personName.get(m.seen_by ?? "")?.split(" ")[0] ?? ""} {when(m.seen_at)}
-              </p>
+              </div>
             ) : (
-              <form action={markMessageSeen} className="self-start">
-                <input type="hidden" name="message_id" value={m.id} />
-                <input type="hidden" name="back" value={back ?? "/now"} />
-                <button className="btn-secondary min-h-10 px-4 text-sm">
-                  <Check size={16} aria-hidden /> Got it
-                </button>
-              </form>
-            )
-          ) : (
-            <p className={`flex items-center gap-1 text-[13px] ${m.seen_at ? "font-semibold text-ok" : "text-muted"}`}>
-              {m.seen_at ? <CheckCheck size={15} aria-hidden /> : <Check size={14} aria-hidden />}
-              {m.seen_at ? `Owner saw it · ${when(m.seen_at)}` : `Sent · ${when(m.created_at)}`}
-              {!m.seen_at && storeName.size > 1 ? ` · ${storeName.get(m.store_id) ?? ""}` : ""}
-            </p>
-          )}
-        </li>
-      ))}
+              (m.author_id !== meId || m.bumps > 0) && (
+                <div className="flex items-center justify-between gap-2 text-[13px] text-muted">
+                  <span className="truncate">
+                    {m.author_id === meId ? "You" : first(personName, m.author_id) || "Someone"} · {storeName.get(m.store_id) ?? ""} · {when(m.created_at)}
+                  </span>
+                  <Stars m={m} />
+                </div>
+              )
+            )}
+            {m.body && <p className="whitespace-pre-wrap font-medium">{m.body}</p>}
+            {m.photos.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {m.photos.map((p, i) =>
+                  p.url ? (
+                    <a key={p.path} href={p.url} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.url} alt={`Photo ${i + 1}`} className="size-20 rounded-lg object-cover" />
+                    </a>
+                  ) : null,
+                )}
+              </div>
+            )}
+            {owner && m.bumps > 0 && m.last_bumped_at && (
+              <p className="text-[13px] font-medium text-amber">
+                ★ Still needed · {m.bumps === 1 ? "once" : `${m.bumps} times`}, last {when(m.last_bumped_at)}
+              </p>
+            )}
+            {m.replies.length > 0 && (
+              <ul className="flex flex-col gap-1.5">
+                {m.replies.map((r) => (
+                  <li key={r.id} className="rounded-xl bg-[#f2f4f7] px-3 py-2 text-[15px]">
+                    <span className="font-semibold">{owner ? first(personName, r.author_id) || "Owner" : "Owner"}:</span> {r.body}
+                    <span className="ml-1.5 text-xs text-muted">{when(r.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {owner ? (
+              m.done_at ? (
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1 text-[13px] font-semibold text-ok">
+                    <CheckCheck size={15} aria-hidden /> Done · {first(personName, m.done_by)} {when(m.done_at)}
+                  </p>
+                  <form action={setRequestDone}>
+                    <Hidden m={m} back={back} />
+                    <input type="hidden" name="done" value="0" />
+                    <button className="min-h-9 px-2 text-[13px] font-semibold text-muted">Reopen</button>
+                  </form>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {fresh && (
+                      <form action={markMessageSeen}>
+                        <Hidden m={m} back={back} />
+                        <button className="btn-secondary min-h-10 px-4 text-sm">Got it</button>
+                      </form>
+                    )}
+                    <form action={setRequestDone}>
+                      <Hidden m={m} back={back} />
+                      <input type="hidden" name="done" value="1" />
+                      <button className="btn-secondary min-h-10 px-4 text-sm text-ok">
+                        <Check size={16} aria-hidden /> Done
+                      </button>
+                    </form>
+                    {!fresh && m.seen_at && (
+                      <span className="text-[13px] text-muted">
+                        Seen {when(m.seen_at)}
+                      </span>
+                    )}
+                  </div>
+                  <details className="group">
+                    <summary className="cursor-pointer list-none text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
+                      <span className="group-open:hidden">Reply</span>
+                    </summary>
+                    <form action={replyToRequest} className="flex flex-col gap-2">
+                      <Hidden m={m} back={back} />
+                      <textarea
+                        name="body"
+                        rows={2}
+                        maxLength={500}
+                        required
+                        placeholder="e.g. ordered, comes Tuesday"
+                        className="field py-2.5 text-base"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <button className="btn-secondary min-h-10 text-sm">Send reply</button>
+                        <button name="and_done" value="1" className="btn-primary min-h-10 text-sm">Reply &amp; done</button>
+                      </div>
+                    </form>
+                  </details>
+                </>
+              )
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <p className={`flex items-center gap-1 text-[13px] ${m.done_at || m.seen_at ? "font-semibold text-ok" : "text-muted"}`}>
+                  {m.done_at ? <CheckCheck size={15} aria-hidden /> : <Check size={14} aria-hidden />}
+                  {m.done_at ? `Done · ${when(m.done_at)}` : m.seen_at ? `Owner saw it · ${when(m.seen_at)}` : `Sent${m.author_id === meId && !m.bumps ? ` · ${when(m.created_at)}` : ""}`}
+                </p>
+                {!m.done_at &&
+                  (bumpedRecently ? (
+                    <span className="text-[13px] font-medium text-amber">★ Starred {when(m.last_bumped_at!)}</span>
+                  ) : (
+                    <form action={bumpRequest}>
+                      <Hidden m={m} back={back} />
+                      <button className="btn-secondary min-h-10 gap-1.5 px-3.5 text-sm">
+                        <Star size={15} aria-hidden /> Still needed
+                      </button>
+                    </form>
+                  ))}
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

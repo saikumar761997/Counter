@@ -10,7 +10,8 @@ const STAFF_TABS: Tab[] = [
   { href: "/timesheet", label: "Hours", icon: "hours", match: ["/timesheet"] },
 ];
 const MANAGER_TABS: Tab[] = [
-  { href: "/now", label: "Now", icon: "home", match: ["/now", "/close", "/messages"] },
+  { href: "/now", label: "Now", icon: "home", match: ["/now", "/close"] },
+  { href: "/messages", label: "Requests", icon: "requests", match: ["/messages"] },
   { href: "/stores", label: "Stores", icon: "stores", match: ["/stores"] },
   { href: "/stock", label: "Stock", icon: "stock", match: ["/stock", "/bins"] },
   { href: "/settings/employees", label: "People", icon: "people", match: ["/settings/employees", "/timesheet"] },

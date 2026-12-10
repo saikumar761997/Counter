@@ -40,7 +40,7 @@ import { Notice } from "@/components/ui/Notice";
 import { ClockIn } from "@/components/home/ClockIn";
 import { AutoRefresh } from "@/components/now/AutoRefresh";
 import { MessageList } from "@/components/messages/MessageList";
-import { loadMessages, sortForOwner, type MessageRow } from "@/lib/messages";
+import { loadMessages, needsLook, sortForOwner, type MessageRow } from "@/lib/messages";
 import { startClose } from "../close/actions";
 import { clockOut, managerClockOut, reviewTimeEdit } from "../time/actions";
 
@@ -159,23 +159,27 @@ function MessagesSection({
   personName: Map<string, string>;
   self: string;
 }) {
+  const fresh = rows.filter(needsLook).length;
   return (
     <section>
       <div className="mb-2.5 flex items-baseline justify-between">
-        <h2 className="section-title">Messages{rows.length ? ` · ${rows.length} new` : ""}</h2>
-        <Link href="/messages" className="text-[13px] font-semibold text-muted">All messages</Link>
+        <h2 className="section-title">
+          Requests{rows.length ? ` · ${rows.length} open` : ""}
+          {fresh ? <span className="ml-1.5 text-accent">{fresh} new</span> : null}
+        </h2>
+        <Link href="/messages" className="text-[13px] font-semibold text-muted">All requests</Link>
       </div>
       {rows.length ? (
         <>
           <MessageList rows={rows.slice(0, 5)} owner storeName={storeName} personName={personName} back={self} />
           {rows.length > 5 && (
             <Link href="/messages" className="mt-2 block text-center text-sm font-semibold text-muted">
-              {rows.length - 5} more
+              {rows.length - 5} more open
             </Link>
           )}
         </>
       ) : (
-        <p className="card px-4 py-3.5 text-muted">No new messages from the stores.</p>
+        <p className="card px-4 py-3.5 text-muted">No open requests from the stores.</p>
       )}
     </section>
   );
@@ -212,7 +216,7 @@ export default async function NowPage({
   const supabase = await createClient();
   const none = { data: [] as never[] };
 
-  const messagesP = loadMessages({ storeIds: ids, unseenOnly: true, limit: 50 });
+  const messagesP = loadMessages({ storeIds: ids, status: "open", limit: 200 });
   const [employees, closesRes, draftsRes, flagsRes, entriesRes, mineRes, packsRes, binsRes, editsRes, latestRes] =
     await Promise.all([
       listEmployees(),
@@ -328,7 +332,7 @@ export default async function NowPage({
         ),
       )
       .map((s) => ({ store_id: s.id, opens_at: s.opens_at! })),
-    urgentMessages: messages.filter((m) => m.tags.includes("urgent")),
+    urgentMessages: messages.filter((m) => m.tags.includes("urgent") && needsLook(m)),
     formatTime,
     formatDay,
     money: formatCents,
@@ -461,7 +465,7 @@ export default async function NowPage({
             <NeedsList items={otherNeeds} self={self} />
           </section>
         )}
-        {messages.length > 0 && <MessagesSection rows={messages} storeName={storeName} personName={personName} self={self} />}
+        {messages.some(needsLook) && <MessagesSection rows={messages} storeName={storeName} personName={personName} self={self} />}
         <AutoRefresh renderedAt={now.getTime()} seconds={120} />
       </>
     );
