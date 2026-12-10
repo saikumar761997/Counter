@@ -176,10 +176,14 @@ export async function updateEmployee(form: FormData) {
     back(path, { error: "Only the owner can make someone a manager or owner." });
   }
 
+  const phoneRaw = str(form, "contact_phone");
+  const contactPhone = phoneRaw ? normalizeUsPhone(phoneRaw) : null;
+  if (phoneRaw && !contactPhone) back(`${path}/edit`, { error: "Enter a 10-digit phone number." });
+
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ full_name: str(form, "full_name") || emp.full_name, role, home_store_id: home })
+    .update({ full_name: str(form, "full_name") || emp.full_name, role, home_store_id: home, contact_phone: contactPhone })
     .eq("id", empId);
   if (error) back(path, { error: error.message });
 
