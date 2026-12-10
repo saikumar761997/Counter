@@ -20,7 +20,7 @@ export async function WeekTab({ store, me, managed, day: wanted, now }: { store:
   const day = wanted && /^\d{4}-\d{2}-\d{2}$/.test(wanted) ? wanted : today;
   const monday = addDays(day, -weekdayOf(day));
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const base = `/stores/${store.id}?tab=week`;
+  const base = `/stores/${store.id}/week`;
 
   const [employees, allStores, data] = await Promise.all([listEmployees(), listStores(), loadSchedule(monday, addDays(monday, 6))]);
   const mine = { ...data, shifts: data.shifts.filter((s) => s.store_id === store.id) };
@@ -63,11 +63,11 @@ export async function WeekTab({ store, me, managed, day: wanted, now }: { store:
     <>
       <div className="-mt-2 flex items-center justify-between">
         <span className="flex items-center text-[15px] font-bold whitespace-nowrap">
-          <Link href={`${base}&day=${addDays(monday, -7)}`} className="grid size-9 place-items-center text-muted" aria-label="Last week">
+          <Link href={`${base}?day=${addDays(monday, -7)}`} className="grid size-9 place-items-center text-muted" aria-label="Last week">
             <ChevronLeft size={20} aria-hidden />
           </Link>
           {formatDay(monday).replace(/^\w+,? /, "")} – {Number(addDays(monday, 6).slice(-2))}
-          <Link href={`${base}&day=${addDays(monday, 7)}`} className="grid size-9 place-items-center text-muted" aria-label="Next week">
+          <Link href={`${base}?day=${addDays(monday, 7)}`} className="grid size-9 place-items-center text-muted" aria-label="Next week">
             <ChevronRight size={20} aria-hidden />
           </Link>
         </span>
@@ -96,7 +96,7 @@ export async function WeekTab({ store, me, managed, day: wanted, now }: { store:
               return (
                 <Link
                   key={d}
-                  href={`${base}&day=${d}`}
+                  href={`${base}?day=${d}`}
                   className={`flex flex-col items-center rounded-2xl pt-2 pb-1.5 ${sel ? "bg-ink text-white" : "card"} ${d < today && !sel ? "opacity-55" : ""}`}
                 >
                   <span className={`text-[10.5px] font-bold ${sel ? "text-[#98a2b3]" : d === today ? "text-accent" : "text-faint"}`}>{WD[i]}</span>
@@ -112,7 +112,7 @@ export async function WeekTab({ store, me, managed, day: wanted, now }: { store:
               );
             })}
           </nav>
-          <ScheduleDay day={day} dayLabel={formatDay(day)} weekdayName={DAY_NAMES[weekdayOf(day)]} back={`/stores/${store.id}?tab=week`} stores={[dayStore]} />
+          <ScheduleDay day={day} dayLabel={formatDay(day)} weekdayName={DAY_NAMES[weekdayOf(day)]} back={`/stores/${store.id}/week`} stores={[dayStore]} />
         </>
       )}
       <Link href={`/settings/employees/shifts?day=${day}`} className="text-center text-[13px] font-semibold text-muted">

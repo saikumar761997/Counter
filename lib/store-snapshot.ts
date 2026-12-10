@@ -1,9 +1,9 @@
 import "server-only";
 import { createClient } from "./supabase/server";
-import { listEmployees, type Store } from "./data";
+import { listEmployees, type Employee, type Store } from "./data";
 import { businessDate } from "./business-date";
 import { addDays, shiftLabel } from "./pay";
-import { dayGaps, dayRoster, shiftRange } from "./schedule";
+import { dayGaps, dayRoster, shiftRange, type ScheduleData } from "./schedule";
 import { loadSchedule } from "./schedule-data";
 import { STEP_LABEL, type Step } from "./close-data";
 import { LONG_OPEN_HOURS, LOW_CARTONS, almostOut, notOpened, nowDates, nyMinutes } from "./now";
@@ -29,6 +29,8 @@ export type Snapshot = {
   cartons: Map<string, { name: string; remaining: number }[]>;
   personName: Map<string, string>;
   today: string;
+  sched: ScheduleData;
+  employees: Employee[];
 };
 
 /** Everything the Stores tab and a store's Today view need, for the given stores, in a few queries. */
@@ -156,5 +158,5 @@ export async function loadSnapshot(stores: Store[], now: Date): Promise<Snapshot
     };
   });
 
-  return { facts, messages, cartons, personName, today };
+  return { facts, messages, cartons, personName, today, sched, employees };
 }

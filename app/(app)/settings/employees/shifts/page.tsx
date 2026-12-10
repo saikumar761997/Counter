@@ -89,7 +89,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
+      <Link href="/settings" className="text-sm font-semibold text-muted">← More</Link>
       <div className="flex items-center justify-between">
         <h1 className="font-heading text-[28px] leading-tight font-bold">Schedule</h1>
         <span className="flex items-center text-[14px] font-semibold text-muted">

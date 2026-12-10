@@ -15,7 +15,7 @@ function str(form: FormData, key: string): string {
 /** A store page can ask to come back to itself after a schedule change. */
 function dest(form: FormData): string {
   const to = str(form, "back");
-  return /^\/stores\/[0-9a-f-]+$/.test(to.split("?")[0]) ? to : "/settings/employees/shifts";
+  return /^\/stores\/[0-9a-f-]+(\/week)?$/.test(to.split("?")[0]) ? to : "/settings/employees/shifts";
 }
 function back(params: Record<string, string>, path = "/settings/employees/shifts"): never {
   if (path.includes("?")) {
