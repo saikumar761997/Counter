@@ -45,6 +45,8 @@ type PackLite = {
   id: string;
   bin_id: string;
   game_name: string;
+  game_no: string | null;
+  pack_no: string | null;
   price_cents: number;
   pack_size: number;
   start_ticket: number;
@@ -116,7 +118,7 @@ export async function getCloseBundle(id: string): Promise<CloseBundle | null> {
       .order("bin_no"),
     supabase
       .from("packs")
-      .select("id, bin_id, game_name, price_cents, pack_size, start_ticket, status, activated_at")
+      .select("id, bin_id, game_name, game_no, pack_no, price_cents, pack_size, start_ticket, status, activated_at")
       .eq("store_id", close.store_id)
       .or(`status.eq.active,activated_at.gt."${close.shift_started_at}",finished_at.gt."${close.shift_started_at}"`),
     supabase.from("safe_drops").select("id, drop_time, amount_cents").eq("close_id", id).order("created_at"),

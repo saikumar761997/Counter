@@ -8,12 +8,12 @@ export function WizardHeader({ step, storeName, inForm = true }: { step: Step; s
   const at = BAR.indexOf(s);
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-muted">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm font-medium text-muted">
           Closing {storeName} · {at >= 0 ? `${at + 1} of ${BAR.length}` : "Review"}
         </p>
         {inForm ? (
-          <button name="dir" value="exit" formNoValidate className="-mr-2 min-h-11 px-2 text-[15px] font-semibold text-muted">
+          <button name="dir" value="exit" formNoValidate className="-mr-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold whitespace-nowrap text-muted">
             Save &amp; exit
           </button>
         ) : (

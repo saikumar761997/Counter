@@ -41,7 +41,7 @@ import { AutoRefresh } from "@/components/now/AutoRefresh";
 import { startClose } from "../close/actions";
 import { clockOut, managerClockOut, reviewTimeEdit } from "../time/actions";
 
-type Draft = { id: string; store_id: string; created_at: string; current_step: string; started_by: string | null };
+type Draft = { id: string; store_id: string; created_at: string; current_step: string; started_by: string | null; pos_scratch_cents: number | null };
 type Entry = { id: string; user_id: string; store_id: string; clock_in: string; clock_out: string | null };
 type Pack = { store_id: string; bin_id: string; last_counted_ticket: number; pack_size: number };
 
@@ -185,7 +185,7 @@ export default async function NowPage({
             .order("submitted_at")
         : none,
       ids.length
-        ? supabase.from("closes").select("id, store_id, created_at, current_step, started_by").in("store_id", ids).eq("status", "draft")
+        ? supabase.from("closes").select("id, store_id, created_at, current_step, started_by, pos_scratch_cents").in("store_id", ids).eq("status", "draft")
         : none,
       ids.length ? supabase.from("flags").select("store_id, close_id, bin_no, kind").in("store_id", ids).eq("status", "open") : none,
       ids.length
@@ -468,7 +468,8 @@ export default async function NowPage({
         <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
           {stores.map((s) => {
             const on = openEntries.filter((e) => e.store_id === s.id);
-            const draft = drafts.find((d) => d.store_id === s.id);
+            // A draft that only holds a safe drop from earlier in the day isn't a close in progress yet.
+            const draft = drafts.find((d) => d.store_id === s.id && (d.current_step !== "pos" || d.pos_scratch_cents !== null));
             const tonight = closes.filter((c) => c.store_id === s.id && c.business_date === dates.live);
             const last = latestByStore.get(s.id);
             const lastOs = last ? Number(last.lottery_over_short_cents ?? 0) + Number(last.cash_over_short_cents ?? 0) : null;

@@ -25,6 +25,7 @@ import { FocusField } from "@/components/close/FocusField";
 import { PhotosStep } from "@/components/close/PhotosStep";
 import { CheckList, Confetti, SubmitButton } from "@/components/close/ResultView";
 import { ChecklistStep } from "@/components/close/ChecklistStep";
+import { CartonsStep } from "@/components/close/CartonsStep";
 import { ReasonPicker } from "@/components/close/ReasonPicker";
 import { DraftKeeper } from "@/components/close/DraftKeeper";
 import { storeStreak, streakLine } from "@/lib/streak";
@@ -64,6 +65,27 @@ export default async function CloseStepPage({
 
   const checklist = step === "checklist" || step === "review" ? await getClosingChecklist(close.id, close.store_id) : null;
 
+  // Where "was …" numbers came from: the last close at this store.
+  const carried =
+    step === "bins"
+      ? (
+          await (await createClient())
+            .from("closes")
+            .select("submitted_at")
+            .eq("store_id", close.store_id)
+            .eq("status", "submitted")
+            .neq("id", close.id)
+            .order("submitted_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        ).data
+      : null;
+  const carriedLabel = carried?.submitted_at
+    ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(
+        new Date(carried.submitted_at as string),
+      )
+    : null;
+
   const body = (() => {
     switch (step) {
       case "pos":
@@ -98,11 +120,17 @@ export default async function CloseStepPage({
           newPack: b.newPack
             ? { game: b.newPack.game_name, startTicket: b.newPack.start_ticket, priceCents: b.newPack.price_cents }
             : null,
+          packId: (b.newPack ?? b.startPack)?.id ?? null,
+          gameNo: (b.newPack ?? b.startPack)?.game_no ?? null,
+          packNo: (b.newPack ?? b.startPack)?.pack_no ?? null,
           input: toBinInput(b),
         }));
         return (
           <>
-            <p className="-mt-3 text-muted">Tap a bin and type the next ticket. Skip bins that didn&apos;t sell.</p>
+            <p className="-mt-3 text-muted">
+              Scan or type the next ticket in each bin. Skip bins that didn&apos;t sell.
+              {carriedLabel && <span className="mt-1 block text-[13px] font-medium text-faint">&ldquo;was&rdquo; numbers carried over from the last close · {carriedLabel}</span>}
+            </p>
             <BinsStep
               bins={views}
               canActivate={hasRoleAtLeast(me.role, "shift_lead")}
@@ -126,49 +154,11 @@ export default async function CloseStepPage({
 
       case "cartons":
         return bundle.cartons.length === 0 ? (
-          <p className="text-muted">No carton brands are tracked at this store.</p>
+          <p className="-mt-3 text-muted">No carton brands are tracked at this store.</p>
         ) : (
           <>
-            <p className="-mt-3 text-muted">Cartons left on the shelf for each brand.</p>
-            {bundle.cartons.map((c) => (
-              <div key={c.brand_id} className="flex flex-col gap-2 card p-3">
-                <span className="font-semibold">
-                  {c.brand_name}
-                  {c.previous_count !== null && (
-                    <span className="font-normal text-muted"> · last close {c.previous_count}</span>
-                  )}
-                </span>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted">
-                      Left now{c.remaining === null && <span className="ml-1 font-semibold text-warn">· Not counted</span>}
-                    </span>
-                    <input
-                      name={`remaining_${c.brand_id}`}
-                      defaultValue={c.remaining ?? ""}
-                      inputMode="numeric"
-                      pattern="\d*"
-                      enterKeyHint="next"
-                      autoComplete="off"
-                      placeholder="Not counted"
-                      className="field text-center font-heading text-2xl placeholder:text-base placeholder:font-sans"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted">Sold (if on report)</span>
-                    <input
-                      name={`sold_${c.brand_id}`}
-                      defaultValue={c.sold ?? ""}
-                      enterKeyHint="next"
-                      autoComplete="off"
-                      inputMode="numeric"
-                      pattern="\d*"
-                      className="field text-center font-heading text-2xl"
-                    />
-                  </label>
-                </div>
-              </div>
-            ))}
+            <p className="-mt-3 text-muted">Type cartons sold today. What&apos;s left carries to the next shift by itself.</p>
+            <CartonsStep rows={bundle.cartons} />
           </>
         );
 
