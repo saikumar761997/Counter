@@ -1,117 +1,108 @@
 import Link from "next/link";
-import { X } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
-import { listEmployees, listManagedStoreIds, listStores } from "@/lib/data";
+import { canManageEmployee, listEmployees, listManagedStoreIds, listStores } from "@/lib/data";
 import { businessDate } from "@/lib/business-date";
-import { shiftLabel, weekdayOf, WEEKDAYS } from "@/lib/pay";
+import { shiftMinutes, weekdayOf } from "@/lib/pay";
 import { listShiftPlan } from "@/lib/people";
-import { Avatar } from "@/components/ui/Avatar";
+import { shortStoreName, sortStores, storeColors } from "@/lib/store-colors";
+import { avatarColors } from "@/lib/now";
 import { Notice } from "@/components/ui/Notice";
-import { addShift, removeShift } from "../people-actions";
+import { ShiftBoard, type BoardPerson, type BoardShift, type BoardStore } from "./ShiftBoard";
 
 function nowMs(): number {
   return Date.now();
 }
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-export default async function ShiftsBoardPage({ searchParams }: { searchParams: Promise<{ d?: string; msg?: string; error?: string }> }) {
+/** "Saturday and Sunday", "Mon, Tue and Wed" */
+function dayList(days: number[]): string {
+  const names = days.length > 2 ? days.map((d) => DAY_NAMES[d].slice(0, 3)) : days.map((d) => DAY_NAMES[d]);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+}
+
+export default async function ShiftsBoardPage({ searchParams }: { searchParams: Promise<{ msg?: string; error?: string }> }) {
   const me = await requireProfile("manager");
-  const { d, msg, error } = await searchParams;
+  const { msg, error } = await searchParams;
   const todayIdx = weekdayOf(businessDate(new Date(nowMs())));
-  const day = d !== undefined && /^[0-6]$/.test(d) ? Number(d) : todayIdx;
-  const [employees, stores, plan, managed] = await Promise.all([listEmployees(), listStores(), listShiftPlan(), listManagedStoreIds(me.id, me.role)]);
-  const active = employees.filter((e) => e.active && e.id !== me.id && (me.role === "owner" || (e.role !== "manager" && e.role !== "owner")));
-  const name = new Map(employees.map((e) => [e.id, e.full_name]));
-  const storeName = new Map(stores.map((s) => [s.id, s.name]));
-  const dayPlan = plan.filter((p) => p.weekday === day);
-  const onToday = new Map(dayPlan.map((p) => [p.user_id, p]));
-  const shown = stores.filter((s) => s.active && managed.has(s.id));
-  const self = `/settings/employees/shifts?d=${day}`;
+  const [employees, allStores, plan, managed] = await Promise.all([listEmployees(), listStores(), listShiftPlan(), listManagedStoreIds(me.id, me.role)]);
+
+  const colors = storeColors(allStores);
+  const mine = sortStores(allStores.filter((s) => s.active && managed.has(s.id)));
+  const stores: BoardStore[] = mine.map((s) => ({ id: s.id, short: shortStoreName(s.name), ...colors.get(s.id)! }));
+  const storeRank = new Map(mine.map((s, i) => [s.id, i]));
+  const editable = employees.filter((e) => e.active && (canManageEmployee(me, e, managed) || (e.id === me.id && me.role === "owner")));
+  const ids = new Set(editable.map((e) => e.id));
+  const shifts: BoardShift[] = plan
+    .filter((p) => ids.has(p.user_id) && storeRank.has(p.store_id))
+    .map((p) => ({ user_id: p.user_id, store_id: p.store_id, weekday: p.weekday, start: p.starts_at.slice(0, 5), end: p.ends_at.slice(0, 5) }));
+  const minutes = new Map<string, number>();
+  for (const p of plan) minutes.set(p.user_id, (minutes.get(p.user_id) ?? 0) + shiftMinutes(p));
+
+  // Home store first, then name; the owner last.
+  const people: BoardPerson[] = editable
+    .sort(
+      (a, b) =>
+        Number(a.role === "owner") - Number(b.role === "owner") ||
+        (storeRank.get(a.home_store_id ?? "") ?? 99) - (storeRank.get(b.home_store_id ?? "") ?? 99) ||
+        a.full_name.localeCompare(b.full_name),
+    )
+    .map((e) => ({
+      id: e.id,
+      name: e.full_name,
+      home: e.home_store_id,
+      color: avatarColors(e.id),
+      minutes: minutes.get(e.id) ?? 0,
+    }));
+
+  const gaps = stores
+    .map((s) => ({ s, days: [0, 1, 2, 3, 4, 5, 6].filter((d) => !shifts.some((x) => x.store_id === s.id && x.weekday === d)) }))
+    .filter((g) => g.days.length > 0 && g.days.length < 7);
+  const empty = stores.filter((s) => !shifts.some((x) => x.store_id === s.id));
 
   return (
     <>
       <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
       <div>
         <h1 className="font-heading text-[28px] leading-tight font-bold">Shifts</h1>
-        <p className="text-muted">Who usually works where, each day of the week.</p>
+        <p className="text-muted">Everyone&apos;s usual week. Tap any box to change it.</p>
       </div>
       <Notice msg={msg} error={error} />
 
-      <nav className="grid grid-cols-7 gap-1.5">
-        {WEEKDAYS.map((w, i) => (
-          <Link
-            key={w}
-            href={`/settings/employees/shifts?d=${i}`}
-            className={`flex min-h-11 flex-col items-center justify-center rounded-xl text-[13px] font-semibold ${
-              i === day ? "bg-ink text-white" : "card text-[#344054]"
-            }`}
-          >
-            {w}
-            {i === todayIdx && <span className={`text-[10px] font-medium ${i === day ? "text-white/70" : "text-muted"}`}>today</span>}
-          </Link>
+      <div className="-mt-2 flex flex-wrap gap-1.5">
+        {stores.map((s) => (
+          <span key={s.id} className="card flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12.5px] font-semibold">
+            <span className="size-2 rounded-full" style={{ background: s.dot }} />
+            {s.short}
+          </span>
         ))}
-      </nav>
+      </div>
 
-      {shown.map((s) => {
-        const list = dayPlan.filter((p) => p.store_id === s.id).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-        return (
-          <section key={s.id}>
-            <div className="mb-2.5 flex items-baseline justify-between">
-              <h2 className="section-title">{s.name}</h2>
-              <span className="text-[13px] text-muted">{list.length ? `${list.length} on` : "nobody planned"}</span>
-            </div>
-            <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
-              {list.map((p) => (
-                <li key={p.id} className="flex items-center gap-3 pl-4">
-                  <Link href={`/settings/employees/${p.user_id}/shifts`} className="flex min-h-13 flex-1 items-center gap-3">
-                    <Avatar id={p.user_id} name={name.get(p.user_id) ?? ""} size="size-8 text-[12px]" />
-                    <span className="flex-1 font-semibold">{name.get(p.user_id) ?? "Someone"}</span>
-                    <span className="font-semibold tabular-nums">{shiftLabel(p)}</span>
-                  </Link>
-                  <form action={removeShift}>
-                    <input type="hidden" name="shift_id" value={p.id} />
-                    <input type="hidden" name="back" value={self} />
-                    <button className="grid size-12 place-items-center text-faint" aria-label={`Take ${name.get(p.user_id)} off`}>
-                      <X size={18} aria-hidden />
-                    </button>
-                  </form>
-                </li>
-              ))}
-              <li>
-                <details className="px-4">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center text-[14px] font-semibold text-accent [&::-webkit-details-marker]:hidden">
-                    + Put someone on
-                  </summary>
-                  <form action={addShift} className="flex flex-col gap-2 pb-4">
-                    <input type="hidden" name="store_id" value={s.id} />
-                    <input type="hidden" name="weekday" value={day} />
-                    <select name="user_id" required defaultValue="" className="field bg-white">
-                      <option value="" disabled>
-                        Who?
-                      </option>
-                      {active.map((e) => {
-                        const at = onToday.get(e.id);
-                        return (
-                          <option key={e.id} value={e.id}>
-                            {e.full_name}
-                            {at ? ` (now ${storeName.get(at.store_id) === s.name ? "here" : `at ${storeName.get(at.store_id)}`} ${shiftLabel(at)})` : ""}
-                          </option>
-                        );
-                      })}
-                    </select>
-                    <div className="flex items-center gap-2">
-                      <input type="time" name="start" defaultValue="06:00" required className="field flex-1" />
-                      <span className="text-muted">to</span>
-                      <input type="time" name="end" defaultValue="14:00" required className="field flex-1" />
-                    </div>
-                    <button className="btn-secondary">Save</button>
-                    <p className="text-[12px] text-muted">If they already work somewhere this day, this moves them here.</p>
-                  </form>
-                </details>
-              </li>
-            </ul>
-          </section>
-        );
-      })}
+      <ShiftBoard stores={stores} people={people} shifts={shifts} todayIdx={todayIdx} />
+
+      {(gaps.length > 0 || (empty.length > 0 && shifts.length > 0)) && (
+        <section className="card flex flex-col gap-2 px-4 py-3">
+          {gaps.map((g) => (
+            <p key={g.s.id} className="flex gap-2.5 text-[14px]">
+              <span aria-hidden>⚠️</span>
+              <span>
+                <b style={{ color: g.s.fg }}>{g.s.short}</b> has nobody {dayList(g.days)}.
+              </span>
+            </p>
+          ))}
+          {shifts.length > 0 &&
+            empty.map((s) => (
+              <p key={s.id} className="flex gap-2.5 text-[14px] text-muted">
+                <span aria-hidden>○</span>
+                <span>
+                  <b>{s.short}</b> has no shifts planned yet.
+                </span>
+              </p>
+            ))}
+        </section>
+      )}
+      <p className="-mt-2 px-1 text-[13px] text-muted">
+        Putting someone on another store lets them clock in there too. Planned hours are a guide. Pay always comes from clock-ins.
+      </p>
     </>
   );
 }

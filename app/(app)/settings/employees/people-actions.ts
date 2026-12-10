@@ -19,7 +19,9 @@ async function manageable(empId: string, path: string) {
   const me = await requireProfile("manager");
   const emp = await getEmployee(empId);
   const managed = await listManagedStoreIds(me.id, me.role);
-  if (!emp || !canManageEmployee(me, emp, managed)) back(path, { error: "You can't change that person." });
+  // The owner often works the counter too, so they can plan their own shifts.
+  const self = emp?.id === me.id && me.role === "owner";
+  if (!emp || (!self && !canManageEmployee(me, emp, managed))) back(path, { error: "You can't change that person." });
   return { me, emp, managed };
 }
 
@@ -69,38 +71,6 @@ export async function saveWeekShifts(form: FormData) {
   back(`/settings/employees/${empId}`, { msg: "Shifts saved." });
 }
 
-/** Shifts board: put someone on a store and day (replaces their shift that day). */
-export async function addShift(form: FormData) {
-  const path = "/settings/employees/shifts";
-  const empId = str(form, "user_id");
-  const store = str(form, "store_id");
-  const weekday = Number(str(form, "weekday"));
-  const start = str(form, "start");
-  const end = str(form, "end");
-  if (!empId) back(path, { error: "Pick who's working." });
-  const { me, emp, managed } = await manageable(empId, path);
-  if (!managed.has(store) || !(weekday >= 0 && weekday <= 6)) back(path, { error: "Pick a store and day." });
-  if (!TIME.test(start) || !TIME.test(end) || start === end) back(path, { error: "Enter a start and end time." });
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("shift_plan")
-    .upsert({ org_id: me.org_id, user_id: empId, store_id: store, weekday, starts_at: start, ends_at: end }, { onConflict: "user_id,weekday" });
-  if (error) back(path, { error: "Couldn't save. " + error.message });
-  await ensureAllowed(me.org_id, empId, emp.home_store_id, [store], managed);
-  revalidatePath("/settings/employees", "layout");
-  back(path, { msg: `${emp.full_name.split(" ")[0]} is on.` });
-}
-
-export async function removeShift(form: FormData) {
-  await requireProfile("manager");
-  const path = str(form, "back") || "/settings/employees/shifts";
-  const supabase = await createClient();
-  const { error } = await supabase.from("shift_plan").delete().eq("id", str(form, "shift_id"));
-  if (error) back(path, { error: error.message });
-  revalidatePath("/settings/employees", "layout");
-  back(path, { msg: "Shift removed." });
-}
-
 /** Owner only: hourly rate. Blank removes it. */
 export async function savePayRate(form: FormData) {
   const me = await requireProfile("owner");
@@ -136,4 +106,36 @@ export async function savePaySettings(form: FormData) {
   if (error) back(path, { error: error.message });
   revalidatePath(path);
   back(path, { msg: "Pay period saved." });
+}
+
+/** Shifts board sheet: one person, one day (or Mon-Fri): a store and times, or off. */
+export async function setDayShift(form: FormData) {
+  const path = "/settings/employees/shifts";
+  const empId = str(form, "user_id");
+  const weekday = Number(str(form, "weekday"));
+  const store = str(form, "store_id");
+  const start = str(form, "start");
+  const end = str(form, "end");
+  const days = str(form, "apply") === "weekdays" ? [0, 1, 2, 3, 4] : [weekday];
+  if (!(weekday >= 0 && weekday <= 6)) back(path, { error: "Pick a day." });
+  const { me, emp, managed } = await manageable(empId, path);
+  const supabase = await createClient();
+  const first = emp.full_name.split(" ")[0];
+
+  if (!store || str(form, "off") === "1") {
+    const { error } = await supabase.from("shift_plan").delete().eq("user_id", empId).in("weekday", days);
+    if (error) back(path, { error: error.message });
+    revalidatePath("/settings/employees", "layout");
+    back(path, { msg: `${first} is off.` });
+  }
+  if (!managed.has(store)) back(path, { error: "You can only plan shifts at stores you manage." });
+  if (!TIME.test(start) || !TIME.test(end) || start === end) back(path, { error: "Pick a start and end time." });
+  const { error } = await supabase.from("shift_plan").upsert(
+    days.map((d) => ({ org_id: me.org_id, user_id: empId, store_id: store, weekday: d, starts_at: start, ends_at: end })),
+    { onConflict: "user_id,weekday" },
+  );
+  if (error) back(path, { error: "Couldn't save. " + error.message });
+  if (emp.id !== me.id) await ensureAllowed(me.org_id, empId, emp.home_store_id, [store], managed);
+  revalidatePath("/settings/employees", "layout");
+  back(path, { msg: `Saved ${first}.` });
 }

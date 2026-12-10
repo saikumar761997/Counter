@@ -28,14 +28,14 @@ export function WeekForm({
         {days.map((d, i) => (
           <li key={i} className="flex flex-col gap-2 px-4 py-3">
             <div className="flex items-center gap-3">
-              <span className="w-24 font-semibold">{DAYS[i]}</span>
+              <span className="w-24 shrink-0 font-semibold">{DAYS[i]}</span>
               <select
                 name={`store_${i}`}
                 value={d.store}
                 onChange={(e) =>
                   set(i, { store: e.target.value, start: d.start || first?.start || "06:00", end: d.end || first?.end || "14:00" })
                 }
-                className="field min-h-11 flex-1 bg-white py-0"
+                className="field min-h-11 w-full min-w-0 flex-1 bg-white py-0 text-lg"
               >
                 <option value="">Off</option>
                 {stores.map((s) => (
@@ -47,10 +47,10 @@ export function WeekForm({
               </select>
             </div>
             {d.store && (
-              <div className="flex items-center gap-2 pl-27">
-                <input type="time" name={`start_${i}`} value={d.start} onChange={(e) => set(i, { start: e.target.value })} className="field min-h-11 flex-1 py-0" required />
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                <input type="time" name={`start_${i}`} value={d.start} onChange={(e) => set(i, { start: e.target.value })} className="field min-h-11 w-full min-w-0 px-2 py-0 text-center text-base" required aria-label={`${DAYS[i]} start`} />
                 <span className="text-muted">to</span>
-                <input type="time" name={`end_${i}`} value={d.end} onChange={(e) => set(i, { end: e.target.value })} className="field min-h-11 flex-1 py-0" required />
+                <input type="time" name={`end_${i}`} value={d.end} onChange={(e) => set(i, { end: e.target.value })} className="field min-h-11 w-full min-w-0 px-2 py-0 text-center text-base" required aria-label={`${DAYS[i]} end`} />
               </div>
             )}
           </li>
