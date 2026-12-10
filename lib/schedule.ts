@@ -14,7 +14,10 @@ export type Assignment = { id: string; shift_id: string; user_id: string; weekda
 export type ShiftChange = { id: string; shift_id: string; user_id: string; day: string; kind: "add" | "remove" };
 export type Leave = { id: string; user_id: string; first_day: string; last_day: string; note: string | null };
 
-export type Slotted = { user_id: string; onLeave: boolean; oneDay: boolean; weekly: boolean };
+/** Someone actually clocked in at a store: `day` is the NY date, `min` minutes after midnight. */
+export type ClockIn = { user_id: string; store_id: string; clock_in: string; day: string; min: number };
+/** clockedIn = when they clocked in for this shift (they're covering it, scheduled or not). */
+export type Slotted = { user_id: string; onLeave: boolean; oneDay: boolean; weekly: boolean; clockedIn: string | null };
 export type ShiftDay = { shift: StoreShift; people: Slotted[]; filled: number; gaps: number };
 
 export type ScheduleData = {
@@ -22,28 +25,66 @@ export type ScheduleData = {
   assignments: Assignment[];
   changes: ShiftChange[];
   leaves: Leave[];
+  /** Real clock-ins: someone clocked in during a shift covers it, even if the schedule says nobody. */
+  clockIns?: ClockIn[];
 };
 
 export function onLeave(leaves: Leave[], userId: string, day: string): Leave | undefined {
   return leaves.find((l) => l.user_id === userId && l.first_day <= day && day <= l.last_day);
 }
 
-/** Everyone on each shift on `day`: the weekly pattern, minus one-day removals, plus one-day adds. */
+/**
+ * The shift a clock-in covers: the store's shift that is running (or starts within the hour)
+ * when they clocked in, the one whose start is nearest if two fit. Null if none fits.
+ */
+export function shiftForClockIn(shifts: StoreShift[], c: { store_id: string; min: number }): StoreShift | null {
+  let best: StoreShift | null = null;
+  let bestDist = Infinity;
+  for (const s of shifts) {
+    if (s.store_id !== c.store_id) continue;
+    const [start, end] = shiftRange(s);
+    if (c.min < start - 60 || c.min >= end) continue;
+    const dist = Math.abs(c.min - start);
+    if (dist < bestDist) {
+      best = s;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+/** Everyone on each shift on `day`: the weekly pattern, minus one-day removals, plus one-day adds, plus who clocked in. */
 export function dayRoster(day: string, d: ScheduleData): ShiftDay[] {
   const wd = weekdayOf(day);
   const changes = d.changes.filter((c) => c.day === day);
+  const clocked = new Map<string, { user_id: string; clock_in: string }[]>();
+  for (const c of d.clockIns ?? []) {
+    if (c.day !== day) continue;
+    const s = shiftForClockIn(d.shifts, c);
+    if (s) clocked.set(s.id, [...(clocked.get(s.id) ?? []), c]);
+  }
   return d.shifts.map((shift) => {
     const removed = new Set(changes.filter((c) => c.shift_id === shift.id && c.kind === "remove").map((c) => c.user_id));
     const people = new Map<string, Slotted>();
     for (const a of d.assignments) {
       if (a.shift_id !== shift.id || a.weekday !== wd || removed.has(a.user_id)) continue;
-      people.set(a.user_id, { user_id: a.user_id, onLeave: false, oneDay: false, weekly: true });
+      people.set(a.user_id, { user_id: a.user_id, onLeave: false, oneDay: false, weekly: true, clockedIn: null });
     }
     for (const c of changes) {
       if (c.shift_id !== shift.id || c.kind !== "add" || people.has(c.user_id)) continue;
-      people.set(c.user_id, { user_id: c.user_id, onLeave: false, oneDay: true, weekly: false });
+      people.set(c.user_id, { user_id: c.user_id, onLeave: false, oneDay: true, weekly: false, clockedIn: null });
     }
     const list = [...people.values()].map((p) => ({ ...p, onLeave: !!onLeave(d.leaves, p.user_id, day) }));
+    for (const c of (clocked.get(shift.id) ?? []).sort((a, b) => a.clock_in.localeCompare(b.clock_in))) {
+      const p = list.find((x) => x.user_id === c.user_id);
+      if (p) {
+        // Working, so not on leave for this shift.
+        p.clockedIn ??= c.clock_in;
+        p.onLeave = false;
+      } else if (!list.some((x) => x.user_id === c.user_id)) {
+        list.push({ user_id: c.user_id, onLeave: false, oneDay: false, weekly: false, clockedIn: c.clock_in });
+      }
+    }
     const filled = list.filter((p) => !p.onLeave).length;
     return { shift, people: list, filled, gaps: Math.max(0, shift.needed - filled) };
   });

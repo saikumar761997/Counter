@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { canManageEmployee, listEmployees, listManagedStoreIds, listStores } from "@/lib/data";
-import { businessDate, formatDay } from "@/lib/business-date";
+import { businessDate, formatDay, formatTime } from "@/lib/business-date";
 import { addDays, shiftLabel, weekdayOf } from "@/lib/pay";
 import { candidates, dayGaps, dayRoster, onLeave, weekMinutes } from "@/lib/schedule";
 import { loadSchedule, storesByPerson } from "@/lib/schedule-data";
@@ -73,6 +73,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             onLeave: p.onLeave,
             leaveId: p.onLeave ? (onLeave(data.leaves, p.user_id, day)?.id ?? null) : null,
             oneDay: p.oneDay,
+            clockedIn: p.clockedIn ? formatTime(p.clockedIn) : null,
           })),
           candidates: candidates(r.shift, day, roster, people, week, data.leaves, shortName).map((cd) => ({
             ...cd,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { candidates, dayGaps, dayRoster, overlaps, weekMinutes, type ScheduleData } from "@/lib/schedule";
+import { candidates, dayGaps, dayRoster, overlaps, shiftForClockIn, weekMinutes, type ScheduleData } from "@/lib/schedule";
 
 const open = { id: "o", store_id: "pages", name: "Opening", starts_at: "06:00:00", ends_at: "14:00:00", needed: 1, sort: 0 };
 const close = { id: "c", store_id: "pages", name: "Closing", starts_at: "14:00:00", ends_at: "22:00:00", needed: 2, sort: 1 };
@@ -71,5 +71,34 @@ describe("candidates", () => {
   it("week minutes skip leave days", () => {
     expect(weekMinutes("2026-12-07", data).get("maria")).toBeUndefined();
     expect(weekMinutes("2026-12-07", data).get("dave")).toBe(480);
+  });
+});
+
+describe("clock-ins cover shifts", () => {
+  const DAY = "2026-12-10";
+  const bare: ScheduleData = { shifts: [open, close], assignments: [], changes: [], leaves: [] };
+  const at = (user_id: string, min: number, store_id = "pages", day = DAY) => ({ user_id, store_id, clock_in: `${day}T19:00:00Z`, day, min });
+
+  it("someone clocked in at 2 PM covers the closing shift, not opening", () => {
+    const r = dayRoster(DAY, { ...bare, clockIns: [at("kumar", 14 * 60)] });
+    expect(r.find((x) => x.shift.id === "c")!.people.map((p) => p.user_id)).toEqual(["kumar"]);
+    expect(r.find((x) => x.shift.id === "c")!.people[0].clockedIn).toBeTruthy();
+    expect(r.find((x) => x.shift.id === "o")!.gaps).toBe(1);
+  });
+
+  it("early clock-in counts for the shift about to start; nearest start wins", () => {
+    expect(shiftForClockIn([open, close], { store_id: "pages", min: 13 * 60 + 30 })?.id).toBe("c");
+    expect(shiftForClockIn([open, close], { store_id: "pages", min: 5 * 60 + 15 })?.id).toBe("o");
+    expect(shiftForClockIn([open, close], { store_id: "pages", min: 4 * 60 })).toBeNull();
+    expect(shiftForClockIn([open, close], { store_id: "derry", min: 14 * 60 })).toBeNull();
+  });
+
+  it("a scheduled person who clocked in isn't counted twice, and other days are untouched", () => {
+    const d: ScheduleData = { ...bare, assignments: [{ id: "a", shift_id: "o", user_id: "maria", weekday: 3 }], clockIns: [at("maria", 6 * 60 - 5), at("ashok", 6 * 60, "pages", "2026-12-11")] };
+    const o = dayRoster(DAY, d).find((x) => x.shift.id === "o")!;
+    expect(o.people).toHaveLength(1);
+    expect(o.people[0]).toMatchObject({ user_id: "maria", weekly: true });
+    expect(o.people[0].clockedIn).toBeTruthy();
+    expect(dayGaps(DAY, d)).toBe(2);
   });
 });

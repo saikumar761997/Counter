@@ -5,7 +5,18 @@ import { MessageSquare, Phone } from "lucide-react";
 import { addLeave, putOn, removeLeave, takeOff } from "./actions";
 
 type Color = { bg: string; fg: string };
-export type DayPerson = { id: string; name: string; phone: string | null; color: Color; weekMin: number; onLeave: boolean; leaveId: string | null; oneDay: boolean };
+export type DayPerson = {
+  id: string;
+  name: string;
+  phone: string | null;
+  color: Color;
+  weekMin: number;
+  onLeave: boolean;
+  leaveId: string | null;
+  oneDay: boolean;
+  /** "2:00 PM" when they clocked in for this shift. */
+  clockedIn: string | null;
+};
 export type DayCandidate = {
   id: string;
   name: string;
@@ -86,6 +97,7 @@ export function ScheduleDay({ day, dayLabel, weekdayName, back, stores }: Ctx & 
                       <Avatar name={p.name} color={p.color} />
                       <span className="truncate">{p.name}</span>
                       {p.oneDay && <span className="rounded-md bg-[#f2f4f7] px-1.5 py-0.5 text-[11px] font-semibold text-muted">this day</span>}
+                      {p.clockedIn && <span className="rounded-md bg-[#ecfdf3] px-1.5 py-0.5 text-[11px] font-semibold text-ok">in {p.clockedIn}</span>}
                     </button>
                   ),
                 )}
