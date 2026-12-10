@@ -234,13 +234,17 @@ export function buildCloseInput(
   const c = bundle.close;
   return {
     toleranceCents,
-    pos: {
-      scratchSalesCents: c.pos_scratch_cents ?? 0,
-      onlineSalesCents: c.pos_online_cents ?? 0,
-      payoutsCents: c.pos_payouts_cents ?? 0,
-      cashSalesCents: c.pos_cash_sales_cents ?? 0,
-      beginningTillCents: c.begin_till_cents ?? 0,
-    },
+    // No till report typed (the step is off): count-only close.
+    pos:
+      c.pos_scratch_cents === null
+        ? null
+        : {
+            scratchSalesCents: c.pos_scratch_cents,
+            onlineSalesCents: c.pos_online_cents ?? 0,
+            payoutsCents: c.pos_payouts_cents ?? 0,
+            cashSalesCents: c.pos_cash_sales_cents ?? 0,
+            beginningTillCents: c.begin_till_cents ?? 0,
+          },
     terminal: { onlineSalesCents: c.terminal_online_cents, payoutsCents: c.terminal_payouts_cents },
     bins: bundle.bins.map((b) => toBinInput(b, history.get(b.bin_id))),
     safeDrops: bundle.drops.map((d) => ({ amountCents: d.amount_cents, time: d.drop_time })),
@@ -257,7 +261,8 @@ export function buildCloseInput(
 export const STEPS = ["pos", "bins", "cash", "cartons", "checklist", "photos", "review"] as const;
 export type Step = (typeof STEPS)[number];
 /** Steps the wizard walks through. Photos live on the checklist page now; /photos redirects there. */
-export const NAV_STEPS: Step[] = ["pos", "bins", "cash", "cartons", "checklist", "review"];
+/** The till report step is off for now (Sai, 2026-12-10): numbers live on the printouts. */
+export const NAV_STEPS: Step[] = ["bins", "cash", "cartons", "checklist", "review"];
 export const NEXT_LABEL: Record<Step, string> = {
   pos: "Till report",
   bins: "Bins",

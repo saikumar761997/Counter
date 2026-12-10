@@ -178,7 +178,7 @@ export default async function NowPage({
       ids.length
         ? supabase
             .from("closes")
-            .select("id, store_id, business_date, submitted_at, balanced, lottery_over_short_cents, cash_over_short_cents")
+            .select("id, store_id, business_date, submitted_at, balanced, lottery_over_short_cents, cash_over_short_cents, counted_scratch_cents")
             .in("store_id", ids)
             .eq("status", "submitted")
             .gte("business_date", dates.lastNight)
@@ -211,7 +211,7 @@ export default async function NowPage({
       ids.length
         ? supabase
             .from("closes")
-            .select("id, store_id, submitted_at, lottery_over_short_cents, cash_over_short_cents")
+            .select("id, store_id, submitted_at, lottery_over_short_cents, cash_over_short_cents, counted_scratch_cents")
             .in("store_id", ids)
             .eq("status", "submitted")
             .order("submitted_at", { ascending: false })
@@ -229,8 +229,9 @@ export default async function NowPage({
   const edits = ((editsRes.data ?? []) as (Parameters<typeof buildNeeds>[0]["edits"][number] & { edited_by: string | null })[]).filter(
     (e) => e.edited_by === e.user_id,
   );
-  const latestByStore = new Map<string, { id: string; submitted_at: string; lottery_over_short_cents: number | null; cash_over_short_cents: number | null }>();
-  for (const c of (latestRes.data ?? []) as { id: string; store_id: string; submitted_at: string; lottery_over_short_cents: number | null; cash_over_short_cents: number | null }[]) {
+  type LatestClose = { id: string; store_id: string; submitted_at: string; lottery_over_short_cents: number | null; cash_over_short_cents: number | null; counted_scratch_cents: number | null };
+  const latestByStore = new Map<string, LatestClose>();
+  for (const c of (latestRes.data ?? []) as LatestClose[]) {
     if (!latestByStore.has(c.store_id)) latestByStore.set(c.store_id, c);
   }
 
@@ -306,6 +307,11 @@ export default async function NowPage({
     return list?.length && list.every((c) => c.balanced);
   }).length;
   const nightNet = nightCloses.reduce((sum, c) => sum + Number(c.lottery_over_short_cents ?? 0) + Number(c.cash_over_short_cents ?? 0), 0);
+  // Closes without a till report (the default since 2026-12-10) have no over/short: show scratch sold instead.
+  const hasOs = (c: { lottery_over_short_cents: number | null; cash_over_short_cents: number | null }) =>
+    c.lottery_over_short_cents !== null || c.cash_over_short_cents !== null;
+  const nightAnyOs = nightCloses.some(hasOs);
+  const nightSold = nightCloses.reduce((sum, c) => sum + Number(c.counted_scratch_cents ?? 0), 0);
   const nightLast = nightCloses.length ? nightCloses[nightCloses.length - 1].submitted_at : null;
 
   const Toggle = (
@@ -353,7 +359,7 @@ export default async function NowPage({
             {nightCloses.length ? (
               <span className={`pill ${nightBalanced === stores.length ? "bg-[#ecfdf3] text-ok" : "bg-[#fffaeb] text-amber"}`}>
                 <span className="size-1.5 rounded-full bg-current" />
-                {nightBalanced} of {stores.length} balanced
+                {nightAnyOs ? `${nightBalanced} of ${stores.length} balanced` : `${nightByStore.size} of ${stores.length} closed`}
               </span>
             ) : (
               <span className="pill bg-[#f2f4f7] text-muted">No closes</span>
@@ -361,9 +367,9 @@ export default async function NowPage({
           </div>
           <div className="mt-4 flex gap-8">
             <div>
-              <p className="text-xs font-medium tracking-wide text-faint uppercase">Net over/short</p>
-              <p className={`font-heading text-[32px] font-bold ${nightNet < 0 ? "text-[#d92d20]" : ""}`}>
-                {nightCloses.length ? formatCents(nightNet) : "—"}
+              <p className="text-xs font-medium tracking-wide text-faint uppercase">{nightAnyOs ? "Net over/short" : "Scratch sold"}</p>
+              <p className={`font-heading text-[32px] font-bold ${nightAnyOs && nightNet < 0 ? "text-[#d92d20]" : ""}`}>
+                {!nightCloses.length ? "—" : formatCents(nightAnyOs ? nightNet : nightSold)}
               </p>
             </div>
             <div>
@@ -386,7 +392,7 @@ export default async function NowPage({
               ? "No close submitted"
               : bad.length
                 ? `${formatCents(os)}${openBins.length ? ` · Bin${openBins.length > 1 ? "s" : ""} ${openBins.join(", ")} to recount` : ""}`
-                : `Balanced · ${formatTime(list[list.length - 1].submitted_at)}${skipped ? ` · ${skipped} task${skipped > 1 ? "s" : ""} skipped` : ""}`;
+                : `${list.some(hasOs) ? "Balanced" : `Scratch sold ${formatCents(list.reduce((n, c) => n + Number(c.counted_scratch_cents ?? 0), 0))}`} · ${formatTime(list[list.length - 1].submitted_at)}${skipped ? ` · ${skipped} task${skipped > 1 ? "s" : ""} skipped` : ""}`;
             return (
               <li key={s.id}>
                 <Link href={`/stores/${s.id}`} className="flex items-center gap-3 px-4 py-3.5 active:bg-canvas">
@@ -472,7 +478,8 @@ export default async function NowPage({
             const draft = drafts.find((d) => d.store_id === s.id && (d.current_step !== "pos" || d.pos_scratch_cents !== null));
             const tonight = closes.filter((c) => c.store_id === s.id && c.business_date === dates.live);
             const last = latestByStore.get(s.id);
-            const lastOs = last ? Number(last.lottery_over_short_cents ?? 0) + Number(last.cash_over_short_cents ?? 0) : null;
+            const lastOs = last && hasOs(last) ? Number(last.lottery_over_short_cents ?? 0) + Number(last.cash_over_short_cents ?? 0) : null;
+            const lastSold = last && !hasOs(last) ? Number(last.counted_scratch_cents ?? 0) : null;
             const openFlags = flags.filter((f) => f.store_id === s.id).length;
             const hours = hoursWorked(entries.filter((e) => e.store_id === s.id), weekStart, now);
             const pill = draft
@@ -481,7 +488,7 @@ export default async function NowPage({
                 ? { cls: "bg-[#ecfdf3] text-ok", text: "Open" }
                 : tonight.length
                   ? tonight.every((c) => c.balanced)
-                    ? { cls: "bg-[#ecfdf3] text-ok", text: "Closed · Balanced" }
+                    ? { cls: "bg-[#ecfdf3] text-ok", text: tonight.some(hasOs) ? "Closed · Balanced" : "Closed" }
                     : { cls: "bg-[#fef3f2] text-[#d92d20]", text: "Closed · Check" }
                   : { cls: "bg-[#f2f4f7] text-muted", text: "No one on" };
             const names = on.map((e) => personName.get(e.user_id)?.split(" ")[0] ?? "Someone");
@@ -517,9 +524,9 @@ export default async function NowPage({
                   )}
                   <div className="mt-3 grid grid-cols-3 rounded-xl bg-[#f9fafb] px-3 py-2.5">
                     <div>
-                      <p className="text-[11px] font-medium tracking-wide text-faint uppercase">Last close</p>
+                      <p className="text-[11px] font-medium tracking-wide text-faint uppercase">{lastSold != null ? "Scratch sold" : "Last close"}</p>
                       <p className={`font-heading font-bold ${lastOs != null && lastOs < 0 ? "text-[#d92d20]" : ""}`}>
-                        {lastOs == null ? "—" : formatCents(lastOs)}
+                        {lastSold != null ? formatCents(lastSold) : lastOs == null ? "—" : formatCents(lastOs)}
                       </p>
                     </div>
                     <div>

@@ -187,8 +187,8 @@ describe("computeClose", () => {
   });
 
   it("gap within tolerance is still balanced; just over is not", () => {
-    expect(computeClose(minimal({ pos: { ...minimal().pos, scratchSalesCents: 2000 } })).balanced).toBe(true); // over $10.00
-    const r = computeClose(minimal({ pos: { ...minimal().pos, scratchSalesCents: 2001 } }));
+    expect(computeClose(minimal({ pos: { ...minimal().pos!, scratchSalesCents: 2000 } })).balanced).toBe(true); // over $10.00
+    const r = computeClose(minimal({ pos: { ...minimal().pos!, scratchSalesCents: 2001 } }));
     expect(r.balanced).toBe(false);
     expect(r.lotteryOverShortCents).toBe(1001);
     expect(r.headline).toBe("Lottery over $10.01 — check bin 1");
@@ -209,7 +209,7 @@ describe("computeClose", () => {
 
   it("online lotto mismatch vs terminal is a warning; not entered is info", () => {
     const r = computeClose(
-      minimal({ pos: { ...minimal().pos, onlineSalesCents: 10200 }, terminal: { onlineSalesCents: 10000, payoutsCents: null } }),
+      minimal({ pos: { ...minimal().pos!, onlineSalesCents: 10200 }, terminal: { onlineSalesCents: 10000, payoutsCents: null } }),
     );
     expect(r.checks.find((c) => c.key === "online")!.status).toBe("flag");
     expect(r.checks.find((c) => c.key === "payouts")!.status).toBe("info");
@@ -236,7 +236,7 @@ describe("computeClose", () => {
   it("with no flagged bins, recheck names the 2 biggest sellers", () => {
     const r = computeClose(
       minimal({
-        pos: { ...minimal().pos, scratchSalesCents: 0 },
+        pos: { ...minimal().pos!, scratchSalesCents: 0 },
         bins: [
           { binNo: 4, priceCents: 1000, lastTicket: 10, nowTicket: 8 },
           { binNo: 2, priceCents: 500, lastTicket: 10, nowTicket: 9 },
@@ -249,5 +249,27 @@ describe("computeClose", () => {
 
   it("rejects non-integer money", () => {
     expect(() => computeClose(minimal({ countedDrawerCents: 150.5 }))).toThrow();
+  });
+});
+
+describe("close without a till report", () => {
+  const minimal = (over: Partial<CloseInput> = {}): CloseInput => ({
+    toleranceCents: 1000,
+    pos: { scratchSalesCents: 1000, onlineSalesCents: 0, payoutsCents: 0, cashSalesCents: 10000, beginningTillCents: 5000 },
+    bins: [{ binNo: 1, priceCents: 500, lastTicket: 10, nowTicket: 8 }],
+    safeDrops: [],
+    countedDrawerCents: 15000,
+    cartons: [],
+    ...over,
+  });
+  it("reports what was counted, with no over/short", () => {
+    const r = computeClose(minimal({ pos: null }));
+    expect(r.hasPos).toBe(false);
+    expect(r.balanced).toBe(true);
+    expect(r.lotteryOverShortCents).toBe(0);
+    expect(r.cashOverShortCents).toBe(0);
+    expect(r.headline).toMatch(/^Scratch sold \$/);
+    expect(r.checks.find((c) => c.key === "online")).toBeUndefined();
+    expect(r.checks.find((c) => c.key === "cash")?.status).toBe("info");
   });
 });

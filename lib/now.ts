@@ -132,6 +132,7 @@ export type NeedClose = {
   balanced: boolean;
   lottery_over_short_cents: number | null;
   cash_over_short_cents: number | null;
+  counted_scratch_cents?: number | null;
 };
 export type NeedFlag = { close_id: string; bin_no: number | null; kind: string };
 export type OpenEntry = { id: string; user_id: string; store_id: string; clock_in: string };

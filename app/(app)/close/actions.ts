@@ -31,7 +31,11 @@ export async function startClose(form: FormData) {
   if (error) go("/", { error: error.message });
   const id = data as string;
   const { data: row } = await supabase.from("closes").select("current_step, status").eq("id", id).single();
-  const step = row?.status === "submitted" ? "review" : (row?.current_step ?? "pos");
+  if (row?.status !== "submitted" && (!row?.current_step || row.current_step === "pos")) {
+    // Till report step is off: a started close begins at the bins (and shows as "Closing" to the owner).
+    await supabase.from("closes").update({ current_step: "bins", updated_at: new Date().toISOString() }).eq("id", id);
+  }
+  const step = row?.status === "submitted" ? "review" : row?.current_step && row.current_step !== "pos" ? row.current_step : "bins";
   go(`/close/${id}/${step}`);
 }
 
@@ -269,8 +273,8 @@ export async function submitClose(form: FormData) {
     })),
     p_result: {
       counted_scratch_cents: result.countedScratchCents,
-      lottery_over_short_cents: result.lotteryOverShortCents,
-      cash_over_short_cents: result.cashOverShortCents,
+      lottery_over_short_cents: result.hasPos ? result.lotteryOverShortCents : null,
+      cash_over_short_cents: result.hasPos ? result.cashOverShortCents : null,
       expected_drawer_cents: result.expectedDrawerCents,
       safe_drops_total_cents: result.safeDropsTotalCents,
       balanced: result.balanced,

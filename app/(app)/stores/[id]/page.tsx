@@ -169,8 +169,9 @@ export default async function StoreDetailPage({
                   ))}
                 </ul>
                 <p className="text-sm text-muted">
-                  Lottery {formatCents(c.lottery_over_short_cents ?? 0)} · Cash {formatCents(c.cash_over_short_cents ?? 0)} · Bins counted{" "}
-                  {formatCents(c.counted_scratch_cents ?? 0)}
+                  {c.lottery_over_short_cents === null && c.cash_over_short_cents === null
+                    ? `Scratch sold ${formatCents(c.counted_scratch_cents ?? 0)}`
+                    : `Lottery ${formatCents(c.lottery_over_short_cents ?? 0)} · Cash ${formatCents(c.cash_over_short_cents ?? 0)} · Bins counted ${formatCents(c.counted_scratch_cents ?? 0)}`}
                 </p>
               </>
             )}

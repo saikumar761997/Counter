@@ -7,6 +7,7 @@ import {
   buildCloseInput,
   getBinHistory,
   getCloseBundle,
+  NAV_STEPS,
   STEPS,
   toBinInput,
   type Step,
@@ -51,6 +52,8 @@ export default async function CloseStepPage({
   if (!STEPS.includes(rawStep as Step)) notFound();
   // Photos moved onto the checklist page.
   if (rawStep === "photos") redirect(`/close/${id}/checklist${edit ? "?edit=1" : ""}`);
+  // Till report step is off for now (Sai, 2026-12-10): the close starts at the bins.
+  if (rawStep === "pos") redirect(`/close/${id}/bins${edit ? "?edit=1" : ""}`);
   const step = rawStep as Step;
 
   const bundle = await getCloseBundle(id);
@@ -207,20 +210,24 @@ export default async function CloseStepPage({
         sb.from("time_entries").select("id, clock_in").eq("user_id", me.id).is("clock_out", null).maybeSingle(),
         storeStreak(close.store_id),
       ]);
-      const streakMsg = close.balanced ? streakLine(store.name, streak) : null;
+      // A clean shift = balanced and no bins that look off (a skipped checklist task doesn't spoil it).
+      const clean = !!close.balanced && !(stored?.checks ?? []).some((c) => c.key === "scratch" && c.status === "flag");
+      const streakMsg = clean ? streakLine(store.name, streak) : null;
       const workedMin = myOpen ? Math.max(0, Math.round((nowMs() - new Date(myOpen.clock_in as string).getTime()) / 60000)) : 0;
       const worked = `${Math.floor(workedMin / 60)}h ${String(workedMin % 60).padStart(2, "0")}m`;
       return (
         <>
-          {close.balanced && msg === "submitted" && <Confetti />}
+          {clean && msg === "submitted" && <Confetti />}
           <Notice msg={msg === "submitted" ? undefined : msg} error={error} />
-          {close.balanced ? (
+          {clean ? (
             <div className="relative flex flex-col items-center gap-3 pt-6 text-center">
               <span className="pop-in grid size-24 place-items-center rounded-full bg-[#12b76a] text-white shadow-[0_0_0_12px_rgba(18,183,106,0.15)]">
                 <Check size={50} strokeWidth={3} aria-hidden />
               </span>
               <h1 className="mt-3 font-heading text-[34px] leading-tight font-bold">Clean shift!</h1>
-              <p className="-mt-2 text-muted">Everything matched. Thanks, {first}.</p>
+              <p className="-mt-2 text-muted">
+                {close.pos_scratch_cents === null ? "Every count is in" : "Everything matched"}. Thanks, {first}.
+              </p>
               <p className="text-xs text-faint">
                 {store.name} · {close.submitted_at ? fmt.format(new Date(close.submitted_at)) : ""}
               </p>
@@ -231,7 +238,7 @@ export default async function CloseStepPage({
                 <Check size={32} strokeWidth={2.5} aria-hidden />
               </span>
               <h1 className="font-heading text-[28px] leading-tight font-bold">Close sent. Thanks, {first}.</h1>
-              <p className="text-muted">The owner will see your note. Nothing else to do.</p>
+              <p className="text-muted">{close.note ? "The owner will see your note. " : ""}Nothing else to do.</p>
               <p className="text-xs text-faint">
                 {store.name} · {close.submitted_at ? fmt.format(new Date(close.submitted_at)) : ""}
               </p>
@@ -251,7 +258,7 @@ export default async function CloseStepPage({
           {stored && <CheckList checks={stored.checks} />}
           {close.note && <p className="rounded-xl bg-white px-4 py-3 text-sm text-muted">Note: {close.note}</p>}
           {canManage && (
-            <Link href={`/close/${id}/pos?edit=1`} className="btn-secondary">
+            <Link href={`/close/${id}/bins?edit=1`} className="btn-secondary">
               Edit numbers (manager)
             </Link>
           )}
@@ -309,8 +316,12 @@ export default async function CloseStepPage({
                   <Check size={24} strokeWidth={3} aria-hidden />
                 </span>
                 <span>
-                  <span className="block font-heading text-xl font-bold">Everything matches</span>
-                  <span className="block text-sm text-muted">Lottery and cash line up. Send it in.</span>
+                  <span className="block font-heading text-xl font-bold">{result.hasPos ? "Everything matches" : "Everything's counted"}</span>
+                  <span className="block text-sm text-muted">
+                    {result.hasPos
+                      ? "Lottery and cash line up. Send it in."
+                      : `Scratch sold ${formatCents(result.countedScratchCents)}. Send it in.`}
+                  </span>
                 </span>
               </div>
             ) : (
@@ -430,7 +441,7 @@ export default async function CloseStepPage({
       )}
       {error && field && <FocusField name={field} />}
       {body}
-      <WizardNav showBack={step !== "pos"} nextLabel={nextLabel(step)} />
+      <WizardNav showBack={step !== NAV_STEPS[0]} nextLabel={nextLabel(step)} />
     </form>
   );
 }
