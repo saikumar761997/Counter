@@ -6,7 +6,8 @@ import { formatCents } from "@/lib/money";
 import { hasRoleAtLeast } from "@/lib/roles";
 import { Notice } from "@/components/ui/Notice";
 import { StorePicker, pickStore } from "@/components/StorePicker";
-import { addBins, markPackEmpty, setBinActive } from "./actions";
+import { addBins, markPackEmpty } from "./actions";
+import { BinEdit, RestoreBin } from "./BinEdit";
 
 export default async function BinsPage({
   searchParams,
@@ -21,6 +22,9 @@ export default async function BinsPage({
 
   const [bins, managed] = await Promise.all([listBins(store.id), listManagedStoreIds(me.id, me.role)]);
   const canManage = hasRoleAtLeast(me.role, "manager") && managed.has(store.id);
+  const live = bins.filter((b) => b.active);
+  const removed = bins.filter((b) => !b.active);
+  const nextNo = (live.length ? Math.max(...bins.map((b) => b.bin_no)) : 0) + 1;
 
   return (
     <>
@@ -28,9 +32,12 @@ export default async function BinsPage({
       <StorePicker stores={stores} current={store.id} basePath="/bins" />
       <Notice msg={msg} error={error} />
 
+      {canManage && (
+        <p className="-mt-2 text-sm text-muted">Each store has its own bins. Tap Edit to change a bin&apos;s number, game or price, or to remove it.</p>
+      )}
       <ul className="flex flex-col gap-2">
-        {bins.map((b) => (
-          <li key={b.id} className={`card p-3 ${b.active ? "" : "opacity-50"}`}>
+        {live.map((b) => (
+          <li key={b.id} className="card p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="flex size-11 items-center justify-center rounded-lg bg-ink font-heading text-lg font-bold text-white">
@@ -47,15 +54,13 @@ export default async function BinsPage({
                       </p>
                     </>
                   ) : (
-                    <p className="text-muted">{b.active ? "Empty (no active pack)" : "Turned off"}</p>
+                    <p className="text-muted">Empty (no active pack)</p>
                   )}
                 </div>
               </div>
-              {b.active && (
-                <Link href={`/bins/${b.id}/activate`} className="btn-secondary min-h-11 shrink-0 px-3">
-                  New pack
-                </Link>
-              )}
+              <Link href={`/bins/${b.id}/activate`} className="btn-secondary min-h-11 shrink-0 px-3">
+                New pack
+              </Link>
             </div>
             {canManage && (
               <div className="mt-2 flex gap-2 border-t border-line pt-2 text-sm">
@@ -65,26 +70,41 @@ export default async function BinsPage({
                     <button className="btn-ghost text-muted">Mark empty</button>
                   </form>
                 )}
-                <form action={setBinActive}>
-                  <input type="hidden" name="bin_id" value={b.id} />
-                  <input type="hidden" name="active" value={b.active ? "false" : "true"} />
-                  <button className="btn-ghost text-muted">{b.active ? "Turn bin off" : "Turn bin on"}</button>
-                </form>
+                <BinEdit
+                  binId={b.id}
+                  binNo={b.bin_no}
+                  pack={b.pack ? { id: b.pack.id, name: b.pack.game_name, price: b.pack.price_cents / 100 } : null}
+                />
               </div>
             )}
           </li>
         ))}
-        {bins.length === 0 && <li className="text-muted">No bins set up for this store yet.</li>}
+        {live.length === 0 && <li className="text-muted">No bins set up for this store yet.</li>}
       </ul>
+
+      {canManage && removed.length > 0 && (
+        <details className="card p-3">
+          <summary className="min-h-10 cursor-pointer font-semibold text-muted">Removed bins ({removed.length})</summary>
+          <ul className="mt-1 divide-y divide-line">
+            {removed.map((b) => (
+              <li key={b.id} className="flex items-center justify-between py-1.5">
+                <span>Bin {b.bin_no}</span>
+                <RestoreBin binId={b.id} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {canManage && (
         <form action={addBins} className="flex flex-col gap-2 card p-4">
           <input type="hidden" name="store_id" value={store.id} />
           <span className="font-semibold">Add bins</span>
+          <span className="-mt-1 text-sm text-muted">One bin: type the same number twice, or leave &quot;to&quot; empty.</span>
           <div className="flex items-center gap-2">
-            <input name="from" className="field w-24" inputMode="numeric" placeholder="1" />
+            <input name="from" className="field w-24" inputMode="numeric" placeholder={String(nextNo)} />
             <span>to</span>
-            <input name="to" className="field w-24" inputMode="numeric" placeholder="40" />
+            <input name="to" className="field w-24" inputMode="numeric" placeholder={String(nextNo + 4)} />
             <button className="btn-secondary flex-1">Add</button>
           </div>
         </form>

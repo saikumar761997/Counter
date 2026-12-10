@@ -145,42 +145,59 @@ export function BinsStep({
     Object.fromEntries(bins.map((b) => [b.binId, { game: b.gameNo, pack: b.packNo }])),
   );
 
-  /** A scanned ticket finds its own bin by its pack. The first time, it goes into the bin you tapped. */
-  function handleScan(t: TicketCode): ScanFeedback {
+  function assign(bin: BinView, t: TicketCode, learn: boolean): ScanFeedback {
     const tk = String(t.ticket).padStart(3, "0");
-    let target = usable.find((b) => codes[b.binId]?.pack === t.pack && codes[b.binId]?.game === t.game);
-    let learn = false;
-    if (!target && open) {
-      const ob = usable.find((b) => b.binId === open);
-      const c = codes[open];
-      if (ob && c?.pack) return { ok: false, text: `Not bin ${ob.binNo}'s pack. New pack? Tap its bin, then scan.` };
-      if (ob && c?.game && c.game !== t.game) return { ok: false, text: `Bin ${ob.binNo} is game ${c.game}, this ticket is game ${t.game}.` };
-      if (ob) {
-        target = ob;
-        learn = true;
-      }
-    }
-    if (!target) return { ok: false, text: "First scan of this pack: tap its bin, then scan." };
-    const bin = target;
     setValues((v) => ({ ...v, [bin.binId]: String(t.ticket) }));
     setFinished((f) => ({ ...f, [bin.binId]: false }));
     if (learn && bin.packId) {
       setCodes((c) => ({ ...c, [bin.binId]: { game: t.game, pack: t.pack } }));
       rememberPackCode(bin.packId, t.game, t.pack).catch(() => "error");
     }
-    // Line up the next bin we don't know yet, so first-time scanning goes bin by bin.
-    const idx = usable.findIndex((b) => b.binId === bin.binId);
-    const unknown = [...usable.slice(idx + 1), ...usable.slice(0, idx)].find((b) => b.binId !== bin.binId && !codes[b.binId]?.pack);
-    setOpen(unknown?.binId ?? null);
+    setOpen(null);
     setFresh(true);
-    return { ok: true, text: `Bin ${bin.binNo} · ticket ${tk}${learn ? " · pack saved" : ""}` };
+    return { ok: true, text: `Bin ${bin.binNo} · ticket ${tk}${learn ? " · saved, next time it's automatic" : ""}` };
+  }
+
+  /**
+   * A scanned ticket finds its own bin by its pack. A pack seen for the first time asks
+   * "which bin?" right on the camera (one tap), then it's remembered for every close after.
+   */
+  function handleScan(t: TicketCode): ScanFeedback {
+    const known = usable.find((b) => codes[b.binId]?.pack === t.pack && codes[b.binId]?.game === t.game);
+    if (known) return assign(known, t, false);
+    // Bins this ticket could belong to: pack not known yet, same game if we know it,
+    // and a ticket number the pack can still be at (numbers count down).
+    const top = (b: BinView) => (b.newPack ? b.newPack.startTicket : b.baseline);
+    const options = usable
+      .filter((b) => !codes[b.binId]?.pack)
+      .filter((b) => !codes[b.binId]?.game || codes[b.binId]?.game === t.game)
+      .filter((b) => top(b) === null || t.ticket <= (top(b) as number))
+      .sort((x, y) => {
+        if (x.binId === open) return -1;
+        if (y.binId === open) return 1;
+        return ((top(x) ?? 999) - t.ticket) - ((top(y) ?? 999) - t.ticket) || x.binNo - y.binNo;
+      });
+    if (options.length === 0) {
+      return { ok: false, text: `Game ${t.game} ticket ${String(t.ticket).padStart(3, "0")} doesn't match a bin. New pack? Activate it from its bin.` };
+    }
+    if (options.length === 1) return assign(options[0], t, true);
+    return {
+      ok: false,
+      text: `First time for this pack (game ${t.game}). Which bin is it in?`,
+      choose: options.map((b) => {
+        const g = b.newPack ? b.newPack.game : b.game;
+        const pr = b.newPack ? b.newPack.priceCents : b.priceCents;
+        return { id: b.binId, label: `Bin ${b.binNo}`, sub: [g, pr != null ? formatCents(pr).replace(".00", "") : null].filter(Boolean).join(" · ") };
+      }),
+    };
+  }
+
+  function handleChoose(binId: string, t: TicketCode): ScanFeedback {
+    const bin = usable.find((b) => b.binId === binId);
+    return bin ? assign(bin, t, true) : { ok: false, text: "That bin isn't in this close." };
   }
 
   function startScan() {
-    if (!open) {
-      const first = usable.find((b) => !codes[b.binId]?.pack) ?? null;
-      setOpen(first?.binId ?? null);
-    }
     setScanning(true);
   }
   const closeScan = useCallback(() => setScanning(false), []);
@@ -420,12 +437,9 @@ export function BinsStep({
       {scanning && (
         <TicketScanner
           title="Scan bins"
-          hint={
-            openBin && !codes[openBin.binId]?.pack
-              ? `Scan the ticket in bin ${openBin.binNo}. Bins already scanned once are found by themselves.`
-              : undefined
-          }
+          hint="Scan bin after bin, in any order. The camera stays on until you tap Done."
           onScan={handleScan}
+          onChoose={handleChoose}
           onClose={closeScan}
         />
       )}
