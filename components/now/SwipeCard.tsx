@@ -27,14 +27,14 @@ export function SwipeCard({ itemKey, messageId, children }: { itemKey: string; m
 
   if (gone) {
     return (
-      <div className={`flex h-12 items-center rounded-[20px] px-5 text-[13.5px] font-bold ${gone === 1 ? "bg-[#ecfdf3] text-ok" : "bg-[#f2f4f7] text-muted"}`}>
+      <div className={`flex h-12 items-center rounded-[20px] px-5 text-[13.5px] font-bold ${gone === 1 ? "bg-[#ecfdf3] text-ok" : "bg-[#f1f0ec] text-muted"}`}>
         {gone === 1 ? (messageId ? "✓ Marked done" : "✓ Cleared") : "See you tomorrow"}
       </div>
     );
   }
 
   return (
-    <div className="relative overflow-hidden rounded-[20px]" style={{ background: dx > 0 ? "#067647" : dx < 0 ? "#475467" : "transparent" }}>
+    <div className="relative overflow-hidden rounded-[20px]" style={{ background: dx > 0 ? "#067647" : dx < 0 ? "#4a4d53" : "transparent" }}>
       <div className="absolute inset-0 flex items-center justify-between px-5 text-[14px] font-extrabold text-white" aria-hidden>
         <span style={{ opacity: dx > 24 ? 1 : 0 }}>✓ {messageId ? "Done" : "Clear"}</span>
         <span style={{ opacity: dx < -24 ? 1 : 0 }}>Tomorrow ⏰</span>

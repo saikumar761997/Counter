@@ -161,7 +161,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             Schedule
           </Link>
         </div>
-        <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+        <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
           {next7.map((d) => (
             <li key={d.day} className="flex min-h-11 items-center gap-3 px-4 py-1.5">
               <span className="w-20 shrink-0 text-[14px] font-semibold">{formatDay(d.day).replace(/ \w+ /, " ")}</span>
@@ -207,7 +207,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       <section>
         <h2 className="section-title mb-2.5">Recent shifts</h2>
         {recent.length ? (
-          <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+          <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
             {recent.map((e) => (
               <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
                 <span className="min-w-0 flex-1">
@@ -241,7 +241,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       <section>
         <h2 className="section-title mb-2.5">Closes they submitted</h2>
         {closes.length ? (
-          <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+          <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
             {closes.map((c) => {
               const n = binFlags.get(c.id) ?? 0;
               const clean = c.balanced !== false && n === 0;

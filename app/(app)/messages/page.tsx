@@ -107,7 +107,7 @@ export default async function MessagesPage({
               href={qs({ view: v })}
               role="tab"
               aria-selected={on}
-              className={`flex-1 rounded-[9px] py-2 text-center text-sm font-semibold transition ${on ? "bg-white text-ink shadow-[0_1px_2px_rgba(16,24,40,0.08)]" : "text-muted"}`}
+              className={`flex-1 rounded-[9px] py-2 text-center text-sm font-semibold transition ${on ? "bg-white text-ink shadow-[0_1px_2px_rgba(20,20,10,0.05)]" : "text-muted"}`}
             >
               {label}
             </Link>
@@ -123,7 +123,7 @@ export default async function MessagesPage({
                 key={s.id || "all"}
                 href={qs({ store: s.id || null })}
                 aria-current={on ? "page" : undefined}
-                className={`pill shrink-0 px-3.5 py-2 text-sm ${on ? "bg-ink text-white" : "bg-[#eceef2] text-[#344054]"}`}
+                className={`pill shrink-0 px-3.5 py-2 text-sm ${on ? "bg-ink text-white" : "bg-[#eceef2] text-[#3d4148]"}`}
               >
                 {s.name}
               </Link>

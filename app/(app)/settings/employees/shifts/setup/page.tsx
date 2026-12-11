@@ -45,7 +45,7 @@ export default async function ShiftSetupPage({ searchParams }: { searchParams: P
               {s.name}
             </h2>
             {list.map((r) => (
-              <details key={r.id} className="border-t border-[#f2f4f7] px-4">
+              <details key={r.id} className="border-t border-[#f1f0ec] px-4">
                 <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
                   <span className="flex-1 font-semibold">{r.name}</span>
                   {r.needed > 1 && <span className="text-[13px] text-muted">{r.needed} people</span>}
@@ -63,7 +63,7 @@ export default async function ShiftSetupPage({ searchParams }: { searchParams: P
                 </div>
               </details>
             ))}
-            <details className="border-t border-[#f2f4f7] px-4">
+            <details className="border-t border-[#f1f0ec] px-4">
               <summary className="flex min-h-12 cursor-pointer list-none items-center text-[14px] font-semibold text-accent [&::-webkit-details-marker]:hidden">
                 + Add a shift
               </summary>

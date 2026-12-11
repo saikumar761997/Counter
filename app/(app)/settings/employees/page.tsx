@@ -90,7 +90,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: SP })
           <Link href="/timesheet" className="text-[13px] font-semibold text-muted">Timesheets</Link>
         </div>
         {open.length ? (
-          <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+          <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
             {open.map((e) => {
               const ms = now.getTime() - new Date(e.clock_in).getTime();
               return (
@@ -103,7 +103,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: SP })
                         {storeName.get(e.store_id) ?? "Store"} · since {formatTime(e.clock_in)}
                       </span>
                     </span>
-                    <span className={`text-sm font-semibold tabular-nums ${ms > 12 * 3_600_000 ? "text-amber" : "text-[#344054]"}`}>{duration(ms)}</span>
+                    <span className={`text-sm font-semibold tabular-nums ${ms > 12 * 3_600_000 ? "text-amber" : "text-[#3d4148]"}`}>{duration(ms)}</span>
                   </Link>
                 </li>
               );
@@ -119,7 +119,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: SP })
           <h2 className="section-title">Everyone</h2>
           <span className="text-[13px] text-muted">hours this period</span>
         </div>
-        <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+        <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
           {active.map((e) => {
             const r = rowBy.get(e.id);
             const shift = todayShift.get(e.id);
@@ -155,7 +155,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: SP })
             <span className="font-semibold">Deactivated ({inactive.length})</span>
             <ChevronRight size={18} aria-hidden />
           </summary>
-          <ul className="divide-y divide-[#f0f1f4]">
+          <ul className="divide-y divide-[#f1f0ec]">
             {inactive.map((e) => (
               <li key={e.id}>
                 <Link href={`/settings/employees/${e.id}`} className="flex min-h-12 items-center gap-3 opacity-60">

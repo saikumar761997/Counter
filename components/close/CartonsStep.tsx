@@ -28,7 +28,7 @@ function CartonRow({ c, first }: { c: Row; first: boolean }) {
   const computed = prev === null ? null : prev - soldN;
 
   return (
-    <div className={`flex flex-col gap-3 px-4 py-4 ${first ? "" : "border-t border-[#f0f1f4]"}`}>
+    <div className={`flex flex-col gap-3 px-4 py-4 ${first ? "" : "border-t border-[#f1f0ec]"}`}>
       <div className="flex items-baseline justify-between">
         <span className="font-semibold">{c.brand_name}</span>
         {prev !== null && <span className="text-[13px] text-muted">Last close: {prev}</span>}
@@ -67,7 +67,7 @@ function CartonRow({ c, first }: { c: Row; first: boolean }) {
           <div className="flex flex-col gap-1">
             <span className="text-xs font-semibold text-muted">Left for tomorrow</span>
             <span
-              className={`grid min-h-14 place-items-center rounded-xl bg-[#f2f4f7] font-heading text-2xl font-bold tabular-nums ${computed !== null && computed < 0 ? "text-warn" : ""}`}
+              className={`grid min-h-14 place-items-center rounded-xl bg-[#f1f0ec] font-heading text-2xl font-bold tabular-nums ${computed !== null && computed < 0 ? "text-warn" : ""}`}
             >
               {computed}
             </span>
