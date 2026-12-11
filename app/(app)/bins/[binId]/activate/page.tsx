@@ -13,7 +13,7 @@ export default async function ActivatePage({
   params: Promise<{ binId: string }>;
   searchParams: Promise<{ close?: string }>;
 }) {
-  await requireProfile("shift_lead");
+  await requireProfile();
   const { binId } = await params;
   const { close } = await searchParams;
   const bin = await getBin(binId);

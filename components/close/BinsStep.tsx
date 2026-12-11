@@ -39,11 +39,14 @@ function tap() {
 export function BinsStep({
   bins,
   canActivate,
+  canFix,
   tillScratchCents,
   focusBin,
 }: {
   bins: BinView[];
   canActivate: boolean;
+  /** Fix a pack's name or price: shift lead and up. */
+  canFix: boolean;
   /** Scratch sales from the till report, once entered. */
   tillScratchCents: number | null;
   /** Bin number to open first (from "Recount these bins"). */
@@ -393,7 +396,7 @@ export function BinsStep({
                       New pack in this bin
                     </button>
                   )}
-                  {canActivate && b.packId && (
+                  {canFix && b.packId && (
                     <button type="button" onClick={() => setFixing(b)} className="min-h-11 text-sm font-semibold text-accent">
                       Fix name or price
                     </button>

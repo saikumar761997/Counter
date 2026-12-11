@@ -1,4 +1,5 @@
 "use server";
+import { hasRoleAtLeast } from "@/lib/roles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth";
@@ -19,7 +20,8 @@ function back(path: string, params: Record<string, string>): never {
 export type ActivateState = { error: string | null };
 
 export async function activatePack(_prev: ActivateState, form: FormData): Promise<ActivateState> {
-  await requireProfile("shift_lead");
+  // Anyone on staff can put in a new pack (Sai, 2026-12-11): packs sell out at night with only cashiers on.
+  const me = await requireProfile();
   const binId = str(form, "bin_id");
   const closeId = str(form, "close_id");
   const bin = await getBin(binId);
@@ -62,7 +64,7 @@ export async function activatePack(_prev: ActivateState, form: FormData): Promis
 
   revalidatePath("/bins");
   if (closeId) back(`/close/${closeId}/bins`, { msg: `Bin ${bin.bin_no}: new pack activated. Enter its number now.` });
-  back(`/bins?store=${bin.store_id}`, { msg: `Bin ${bin.bin_no}: new pack activated.` });
+  back(hasRoleAtLeast(me.role, "shift_lead") ? `/bins?store=${bin.store_id}` : "/", { msg: `Bin ${bin.bin_no}: new pack activated.` });
 }
 
 export async function addBins(form: FormData) {
