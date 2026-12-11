@@ -58,9 +58,13 @@ export function dayRoster(day: string, d: ScheduleData): ShiftDay[] {
   const wd = weekdayOf(day);
   const changes = d.changes.filter((c) => c.day === day);
   const clocked = new Map<string, { user_id: string; clock_in: string }[]>();
+  const nextDay = addDays(day, 1);
   for (const c of d.clockIns ?? []) {
-    if (c.day !== day) continue;
-    const s = shiftForClockIn(d.shifts, c);
+    let s: StoreShift | null = null;
+    if (c.day === day) s = shiftForClockIn(d.shifts, c);
+    // Late for an overnight shift: clocked in after midnight, so the clock-in is dated the next
+    // day. It still covers tonight's overnight shift (unless it fits a shift of its own day).
+    else if (c.day === nextDay && !shiftForClockIn(d.shifts, c)) s = shiftForClockIn(d.shifts, { store_id: c.store_id, min: c.min + 24 * 60 });
     if (s) clocked.set(s.id, [...(clocked.get(s.id) ?? []), c]);
   }
   return d.shifts.map((shift) => {

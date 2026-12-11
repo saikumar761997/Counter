@@ -23,7 +23,8 @@ export async function loadSchedule(firstDay: string, lastDay: string): Promise<S
   ]);
   const clockIns: ClockIn[] = ((entries.data ?? []) as { user_id: string; store_id: string; clock_in: string }[])
     .map((e) => ({ ...e, day: businessDate(e.clock_in), min: nyMinutes(new Date(e.clock_in)) }))
-    .filter((c) => c.day >= firstDay && c.day <= lastDay);
+    // The day after the range too: a late clock-in after midnight covers the last night's overnight shift.
+    .filter((c) => c.day >= firstDay && c.day <= addDays(lastDay, 1));
   return {
     shifts: (shifts.data ?? []) as StoreShift[],
     assignments: (assignments.data ?? []) as Assignment[],

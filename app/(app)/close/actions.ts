@@ -113,6 +113,9 @@ export async function saveStep(form: FormData) {
     for (const b of bundle.bins) {
       const raw = str(form, `now_${b.bin_id}`);
       const finished = form.get(`finished_${b.bin_id}`) === "on";
+      // Untouched on this phone: keep what's saved (someone else may have counted it meanwhile).
+      const was = form.get(`was_${b.bin_id}`);
+      if (was !== null && String(was) === (finished ? "done" : raw)) continue;
       const now = count(raw, `Bin ${b.bin_no}`, errors, `now_${b.bin_id}`);
       if (now !== b.now_ticket || finished !== b.pack_finished) {
         const { error } = await supabase
