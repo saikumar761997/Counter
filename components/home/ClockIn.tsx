@@ -75,7 +75,7 @@ export function ClockIn({ stores, homeStoreId }: { stores: S[]; homeStoreId: str
       <input type="hidden" name="store_id" value={storeId} />
       {!picking && chosen && (
         <div className="flex items-center gap-3">
-          <span className={`grid size-10 shrink-0 place-items-center rounded-[11px] ${geo === "found" ? "bg-[#ecfdf3] text-[#079455]" : "bg-[#f2f4f7] text-[#475467]"}`}>
+          <span className={`grid size-10 shrink-0 place-items-center rounded-[11px] ${geo === "found" ? "bg-[#ecfdf3] text-[#079455]" : "bg-[#f1f0ec] text-[#4a4d53]"}`}>
             {geo === "found" ? <MapPin size={19} aria-hidden /> : <Store size={19} aria-hidden />}
           </span>
           <span className="min-w-0 flex-1">
@@ -101,10 +101,10 @@ export function ClockIn({ stores, homeStoreId }: { stores: S[]; homeStoreId: str
             <label
               key={s.id}
               className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 font-semibold ${
-                s.id === storeId ? "border-ink bg-[#f9fafb]" : "border-line"
+                s.id === storeId ? "border-ink bg-[#fafaf8]" : "border-line"
               }`}
             >
-              <input type="radio" name="pick" checked={s.id === storeId} onChange={() => setStoreId(s.id)} className="size-5 accent-[#0e1116]" />
+              <input type="radio" name="pick" checked={s.id === storeId} onChange={() => setStoreId(s.id)} className="size-5 accent-[#111214]" />
               {label(s)}
             </label>
           ))}

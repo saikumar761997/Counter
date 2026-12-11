@@ -14,9 +14,9 @@ function nowMs(): number {
   return Date.now();
 }
 
-export default async function PayPage({ searchParams }: { searchParams: Promise<{ day?: string; msg?: string; error?: string }> }) {
+export default async function PayPage({ searchParams }: { searchParams: Promise<{ day?: string; msg?: string; error?: string; rules?: string }> }) {
   const me = await requireProfile("manager");
-  const { day, msg, error } = await searchParams;
+  const { day, msg, error, rules } = await searchParams;
   const now = new Date(nowMs());
   const today = businessDate(now);
   const settings = await getPaySettings();
@@ -90,7 +90,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
       {rows.length === 0 ? (
         <p className="card px-4 py-3.5 text-muted">No hours in this period.</p>
       ) : (
-        <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+        <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
           {rows.map((r) => (
             <li key={r.emp.id}>
               <Link href={`/settings/employees/${r.emp.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-canvas">
@@ -114,7 +114,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
       )}
 
       {isOwner && (
-        <details className="card px-4 py-1">
+        <details id="pay-settings" open={!!rules} className="card px-4 py-1">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
             <span className="font-semibold">Pay period</span>
             <span className="text-[13px] text-muted">{settings.kind === "weekly" ? "Every week" : "Every 2 weeks"}</span>

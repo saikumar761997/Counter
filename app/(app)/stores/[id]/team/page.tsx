@@ -19,7 +19,7 @@ export default async function StoreTeamPage({ params, searchParams }: { params: 
   if (!store || !managed.has(id)) notFound();
   return (
     <>
-      <StoreHeader store={store} color={storeColors(all).get(id)?.dot ?? "#98a2b3"} title="Team & setup" />
+      <StoreHeader store={store} color={storeColors(all).get(id)?.dot ?? "#9a9ea6"} title="Team & setup" />
       <Notice msg={sp.msg} error={sp.error} />
       <TeamTab store={store} me={me} managed={managed} now={new Date(nowMs())} />
       <section>

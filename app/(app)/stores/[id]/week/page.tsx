@@ -18,7 +18,7 @@ export default async function StoreWeekPage({ params, searchParams }: { params: 
   if (!store || !managed.has(id)) notFound();
   return (
     <>
-      <StoreHeader store={store} color={storeColors(all).get(id)?.dot ?? "#98a2b3"} title="Schedule" />
+      <StoreHeader store={store} color={storeColors(all).get(id)?.dot ?? "#9a9ea6"} title="Schedule" />
       <Notice msg={sp.msg} error={sp.error} />
       <WeekTab store={store} me={me} managed={managed} day={sp.day} now={new Date(nowMs())} />
     </>

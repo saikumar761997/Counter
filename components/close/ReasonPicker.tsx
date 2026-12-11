@@ -22,14 +22,14 @@ export function ReasonPicker({ initialNote }: { initialNote: string }) {
             aria-pressed={reason === r}
             onClick={() => setReason(reason === r ? "" : r)}
             className={`min-h-10 rounded-full border px-3.5 text-sm font-semibold transition active:scale-95 ${
-              reason === r ? "border-ink bg-ink text-white" : "border-[#d0d5dd] bg-white text-[#344054]"
+              reason === r ? "border-ink bg-ink text-white" : "border-[#d9d6cf] bg-white text-[#3d4148]"
             }`}
           >
             {r}
           </button>
         ))}
         {!writing && (
-          <button type="button" onClick={() => setWriting(true)} className="min-h-10 rounded-full border border-[#d0d5dd] bg-white px-3.5 text-sm font-semibold text-[#344054]">
+          <button type="button" onClick={() => setWriting(true)} className="min-h-10 rounded-full border border-[#d9d6cf] bg-white px-3.5 text-sm font-semibold text-[#3d4148]">
             + Write a note
           </button>
         )}

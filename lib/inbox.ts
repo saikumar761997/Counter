@@ -49,7 +49,7 @@ export type Briefing = {
   rows: { storeId: string; name: string; dot: string; who: string; at: string | null; status: "clean" | "check" | "short" | "none"; note: string }[];
 };
 
-export type StripStore = { id: string; name: string; dot: string; tone: "red" | "amber" | "ok"; who: string };
+export type StripStore = { id: string; name: string; dot: string; tone: "red" | "amber" | "ok"; who: string; whoId: string | null };
 
 export type Payday = { key: string; label: string; hours: number; payCents: number | null; missingRates: number };
 
@@ -291,6 +291,7 @@ export async function loadInbox(me: Profile, stores: Store[], allStores: Store[]
       dot: dotOf(f.id),
       tone: mine.some((i) => i.tone === "red") ? "red" : mine.some((i) => i.tone === "amber") ? "amber" : "ok",
       who: f.onShift[0]?.name.split(" ")[0] ?? "—",
+      whoId: f.onShift[0]?.userId ?? null,
     };
   });
 

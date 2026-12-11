@@ -5,7 +5,7 @@ import { WifiOff } from "lucide-react";
 export default function CloseError({ reset }: { error: Error; reset: () => void }) {
   return (
     <div className="card flex flex-col items-center gap-3 p-6 text-center">
-      <span className="grid size-14 place-items-center rounded-full bg-[#f2f4f7] text-[#344054]">
+      <span className="grid size-14 place-items-center rounded-full bg-[#f1f0ec] text-[#3d4148]">
         <WifiOff size={26} aria-hidden />
       </span>
       <p className="font-heading text-xl font-bold">Lost the connection for a second</p>
