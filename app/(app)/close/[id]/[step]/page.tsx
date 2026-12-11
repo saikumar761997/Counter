@@ -136,7 +136,8 @@ export default async function CloseStepPage({
             </p>
             <BinsStep
               bins={views}
-              canActivate={hasRoleAtLeast(me.role, "shift_lead")}
+              canActivate
+              canFix={hasRoleAtLeast(me.role, "shift_lead")}
               tillScratchCents={close.pos_scratch_cents}
               focusBin={bin && /^\d+$/.test(bin) ? Number(bin) : null}
             />
