@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ChevronDown, Delete, Search } from "lucide-react";
 import type { TicketCode } from "@/lib/ticket-barcode";
 import { TicketScanner, type ScanFeedback } from "./TicketScanner";
+import { ticketTypedComplete } from "@/lib/ticket-entry";
 import { PackFix } from "./PackFix";
 import { rememberPackCode } from "@/app/(app)/bins/actions";
 import { computeBin, type BinInput } from "@/lib/close-math";
@@ -65,6 +66,8 @@ export function BinsStep({
   const [fixing, setFixing] = useState<BinView | null>(null);
   const rows = useRef(new Map<string, HTMLDivElement>());
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Digits as typed for the open bin, leading zeros kept (the display drops them). */
+  const typed = useRef("");
 
   // Put back numbers saved on this phone (e.g. after the signal dropped).
   useEffect(() => {
@@ -122,17 +125,20 @@ export function BinsStep({
       if (key === "next") return select(nextAfter(open));
       if (key === "del") {
         setFresh(false);
+        typed.current = (fresh ? values[open] : typed.current).slice(0, -1);
         setValues((v) => ({ ...v, [open]: v[open].slice(0, -1) }));
         return;
       }
-      const cur = fresh ? "" : values[open];
-      const val = (cur + key).replace(/^0+(?=\d)/, "").slice(0, 4);
+      const cur = fresh ? "" : typed.current;
+      const raw = (cur + key).slice(0, 4);
+      typed.current = raw;
+      const val = raw.replace(/^0+(?=\d)/, "");
       setFresh(false);
       setValues((v) => ({ ...v, [open]: val }));
       if (finished[open]) setFinished((f) => ({ ...f, [open]: false }));
-      // Same number of digits as the last count = the number is complete. Move on.
+      // Number complete (same digits as the last count, or "007") = move on.
       const base = bin.newPack ? bin.newPack.startTicket : bin.baseline;
-      if (base !== null && val.length >= String(base).length) {
+      if (ticketTypedComplete(raw, base)) {
         const nxt = nextAfter(open);
         if (advanceTimer.current) clearTimeout(advanceTimer.current);
         advanceTimer.current = setTimeout(() => select(nxt), 220);
@@ -248,6 +254,8 @@ export function BinsStep({
       {bins.map((b) => (
         <span key={b.binId} hidden>
           <input type="hidden" name={`now_${b.binId}`} value={finished[b.binId] ? "" : values[b.binId]} />
+          {/* What this phone loaded, so a save only writes bins changed here (two phones, one close). */}
+          <input type="hidden" name={`was_${b.binId}`} value={b.packFinished ? "done" : b.nowTicket === null ? "" : String(b.nowTicket)} />
           {finished[b.binId] && <input type="hidden" name={`finished_${b.binId}`} value="on" />}
         </span>
       ))}

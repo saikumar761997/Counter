@@ -246,7 +246,8 @@ export async function loadInbox(me: Profile, stores: Store[], allStores: Store[]
       storeId: m.store_id,
       storeName: nameOf(m.store_id),
       dot: dotOf(m.store_id),
-      key: `msg-${m.id}`,
+      // A ★ "still needed" changes the key, so a snoozed or hidden request comes back.
+      key: `msg-${m.id}-${m.bumps}`,
       tone: m.tags.includes("urgent") ? "red" : "blue",
       context: `${nameOf(m.store_id)} · ${first(m.author_id)}${m.bumps > 0 ? ` · ★ asked ${m.bumps + 1}×` : ""}`,
       when: formatTime(m.created_at),
