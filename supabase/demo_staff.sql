@@ -31,7 +31,7 @@ begin
       perform private.demo_user(v_id, 'zz.' || lower(letters[s]) || i || '@counter.demo', '864100');
       insert into public.profiles (id, org_id, full_name, email, role, home_store_id, contact_phone)
       values (v_id, org, letters[s] || i, 'zz.' || lower(letters[s]) || i || '@counter.demo',
-              case when i = 1 then 'shift_lead' else 'cashier' end, st[s], '+1603555' || to_char(200 + s * 10 + i, 'FM0000'))
+              (case when i = 1 then 'shift_lead' else 'cashier' end)::public.app_role, st[s], '+1603555' || to_char(200 + s * 10 + i, 'FM0000'))
       on conflict (id) do update set active = true, full_name = excluded.full_name;
     end loop;
   end loop;

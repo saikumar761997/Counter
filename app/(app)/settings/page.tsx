@@ -174,7 +174,7 @@ export default async function MorePage() {
         </section>
       )}
 
-      {isOwner && (
+      {isOwner && recent.length + before.length > 0 && (
         <section className="card -mt-2 px-4 pt-4 pb-3.5">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="eyebrow">Last 7 nights, all stores</h2>
