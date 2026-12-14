@@ -1,4 +1,5 @@
 import { requireProfile } from "@/lib/auth";
+import { isOffice } from "@/lib/roles";
 import { listEmployees, listStores } from "@/lib/data";
 import { businessDate, formatTime } from "@/lib/business-date";
 import { addDays, decimalHours, entryMinutes, periodFor, toCsv } from "@/lib/pay";
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
   const period = periodFor(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : businessDate(now), settings.anchor, settings.kind);
   const last = addDays(period.end, -1);
   const [employees, stores, entries, rates] = await Promise.all([listEmployees(), listStores(), listEntries(period.start, period.end), listRates()]);
-  const isOwner = me.role === "owner";
+  const isOwner = isOffice(me.role);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const empName = new Map(employees.map((e) => [e.id, e.full_name]));
 

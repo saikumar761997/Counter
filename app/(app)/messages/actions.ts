@@ -80,7 +80,7 @@ async function alreadyDoneLine(id: string): Promise<string> {
     supabase.from("owner_message_replies").select("body").eq("message_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const done = (m as { done: { full_name: string; role: string } | null } | null)?.done;
-  const who = !done || done.role === "owner" || done.role === "manager" ? "The owner" : done.full_name.split(" ")[0];
+  const who = !done || done.role === "owner" || done.role === "hr" || done.role === "manager" ? "The owner" : done.full_name.split(" ")[0];
   return `${who} already marked this done${reply?.body ? `: “${reply.body}”` : "."}`;
 }
 

@@ -1,8 +1,8 @@
 import type { Store } from "@/lib/data";
 import { ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
 
-export function RoleSelect({ value, allowAll }: { value?: Role; allowAll: boolean }) {
-  const options = allowAll ? ROLES : (["cashier", "shift_lead"] as const);
+export function RoleSelect({ value, allowAll, canMakeOwner = allowAll }: { value?: Role; allowAll: boolean; canMakeOwner?: boolean }) {
+  const options = allowAll ? ROLES.filter((r) => r !== "owner" || canMakeOwner) : (["cashier", "shift_lead"] as const);
   return (
     <label className="flex flex-col gap-1">
       <span className="text-sm font-medium">Role</span>

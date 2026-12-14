@@ -53,7 +53,25 @@ export async function listEntries(startDay: string, endDay: string, userId?: str
 export async function listRates(): Promise<Map<string, number>> {
   const supabase = await createClient();
   const { data } = await supabase.from("employee_pay").select("user_id, hourly_rate_cents");
-  return new Map((data ?? []).map((r) => [r.user_id as string, r.hourly_rate_cents as number]));
+  return new Map((data ?? []).filter((r) => r.hourly_rate_cents != null).map((r) => [r.user_id as string, r.hourly_rate_cents as number]));
+}
+
+export type PayMethod = "check" | "cash";
+
+/** How each person is paid (owner and HR only, like rates). */
+export async function listPayMethods(): Promise<Map<string, PayMethod>> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("employee_pay").select("user_id, pay_method");
+  return new Map((data ?? []).filter((r) => r.pay_method).map((r) => [r.user_id as string, r.pay_method as PayMethod]));
+}
+
+export type Payout = { user_id: string; method: PayMethod; amount_cents: number; check_no: string | null; paid_at: string };
+
+/** Paid marks for one pay period. */
+export async function listPayouts(periodStart: string): Promise<Map<string, Payout>> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("payouts").select("user_id, method, amount_cents, check_no, paid_at").eq("period_start", periodStart);
+  return new Map(((data ?? []) as Payout[]).map((r) => [r.user_id, { ...r, amount_cents: Number(r.amount_cents) }]));
 }
 
 export type PayRow = {

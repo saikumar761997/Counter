@@ -6,7 +6,7 @@ import { businessDate, formatDay } from "@/lib/business-date";
 import { addDays, periodFor, weekdayOf } from "@/lib/pay";
 import { formatCents } from "@/lib/money";
 import { buildPayRows, getPaySettings, listEntries, listRates, minutesByUser } from "@/lib/people";
-import { hasRoleAtLeast } from "@/lib/roles";
+import { ROLE_LABEL, isOffice } from "@/lib/roles";
 import { shortStoreName, sortStores } from "@/lib/store-colors";
 import { loadSnapshot } from "@/lib/store-snapshot";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +24,8 @@ type CloseRow = { store_id: string; business_date: string; balanced: boolean | n
 /** More: the business at a glance (pay, the week, team) and the rules that apply to every store. */
 export default async function MorePage() {
   const me = await requireProfile("manager");
-  const isOwner = hasRoleAtLeast(me.role, "owner");
+  const isOwner = isOffice(me.role);
+  const realOwner = me.role === "owner";
   const now = new Date(nowMs());
   const today = businessDate(now);
   const monday = addDays(today, -weekdayOf(today));
@@ -78,7 +79,7 @@ export default async function MorePage() {
 
   // Team and coverage.
   const onNow = snap.facts.flatMap((f) => f.onShift);
-  const team = snap.employees.filter((e) => e.active && e.role !== "owner");
+  const team = snap.employees.filter((e) => e.active && !isOffice(e.role));
   // Same count as Today: shifts still to come today plus the next 6 days.
   const gaps = snap.facts.reduce((n, f) => n + f.today.filter((t) => !t.over).reduce((m, t) => m + t.gaps, 0) + f.weekGaps.reduce((m, d) => m + d.gaps, 0), 0);
   const openRequests = snap.facts.reduce((n, f) => n + f.openRequests, 0);
@@ -108,7 +109,7 @@ export default async function MorePage() {
           <h1 className="truncate font-heading text-[24px] leading-tight font-extrabold">{isOwner ? (orgName ?? "Your stores") : me.full_name.split(" ")[0]}</h1>
           <p className="truncate text-[13px] font-semibold text-muted">
             {isOwner
-              ? `Owner · ${stores.length} store${stores.length === 1 ? "" : "s"} · ${team.length} people`
+              ? `${ROLE_LABEL[me.role]} · ${stores.length} store${stores.length === 1 ? "" : "s"} · ${team.length} people`
               : `Manager · ${stores.map((s) => shortStoreName(s.name)).join(", ") || "no stores yet"}`}
           </p>
         </div>
@@ -252,7 +253,8 @@ export default async function MorePage() {
       </Group>
 
       {isOwner && (
-        <Group title="Rules for every store">
+        <Group title={realOwner ? "Rules for every store" : "Pay rules"}>
+          {realOwner && (<>
           <Row
             href="/settings/checklists"
             icon={ListChecks}
@@ -261,6 +263,7 @@ export default async function MorePage() {
             sub={`${tasks.filter((t) => t.kind === "opening").length} opening · ${tasks.filter((t) => t.kind === "closing").length} closing`}
           />
           <Row href="/settings/cartons" icon={Package} tint="bg-[#eef4ff] text-[#3538cd]" title="Carton brands" sub={`${brands.size} counted at close`} />
+          </>)}
           <Row
             href="/settings/employees/pay?rules=1#pay-settings"
             icon={Clock}
@@ -268,13 +271,13 @@ export default async function MorePage() {
             title="Pay rules"
             sub={`${settings.kind === "weekly" ? "Weekly" : "Every 2 weeks"} · overtime after 40h`}
           />
-          <Row
+          {realOwner && <Row
             href="/settings/stores"
             icon={Bell}
             tint="bg-[#f4f3ff] text-[#6941c6]"
             title="Stores & alerts"
             sub={`Hours · "not open" alert at ${alertsOn} of ${stores.length}`}
-          />
+          />}
         </Group>
       )}
 

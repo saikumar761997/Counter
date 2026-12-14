@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronRight, Wallet } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { listEmployees, listStores } from "@/lib/data";
-import { ROLE_LABEL } from "@/lib/roles";
+import { ROLE_LABEL, isOffice } from "@/lib/roles";
 import { shortName, duration } from "@/lib/now";
 import { businessDate, formatDay, formatTime } from "@/lib/business-date";
 import { addDays, decimalHours, shiftLabel } from "@/lib/pay";
@@ -37,7 +37,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: SP })
   const rowBy = new Map(rows.map((r) => [r.emp.id, r]));
   const totalMin = rows.reduce((s, r) => s + r.totals.totalMin, 0);
   const totalPay = rows.reduce((s, r) => s + (r.payCents ?? 0), 0);
-  const isOwner = me.role === "owner";
+  const isOwner = isOffice(me.role);
 
   const open = entries.filter((e) => !e.clock_out).sort((a, b) => a.clock_in.localeCompare(b.clock_in));
   const todayShift = new Map<string, { starts_at: string; ends_at: string }>();

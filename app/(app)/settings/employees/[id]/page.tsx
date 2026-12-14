@@ -4,7 +4,7 @@ import { MessageSquare, Pencil, Phone } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { canManageEmployee, getEmployee, listAccess, listManagedStoreIds, listStores } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
-import { ROLE_LABEL } from "@/lib/roles";
+import { ROLE_LABEL, isOffice } from "@/lib/roles";
 import { businessDate, formatDay, formatTime } from "@/lib/business-date";
 import { addDays, decimalHours, entryMinutes, hm, payCents, periodFor, shiftLabel, shiftMinutes, splitOvertime } from "@/lib/pay";
 import { dayRoster, onLeave } from "@/lib/schedule";
@@ -57,7 +57,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   for (const f of (flagsRes.data ?? []) as { close_id: string }[]) binFlags.set(f.close_id, (binFlags.get(f.close_id) ?? 0) + 1);
 
   const canEdit = canManageEmployee(me, emp, managed);
-  const isOwner = me.role === "owner";
+  const isOwner = isOffice(me.role);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const otherStores = access.filter((a) => a.kind === "allowed").map((a) => storeName.get(a.store_id)).filter(Boolean);
   const phone = displayPhone(emp);

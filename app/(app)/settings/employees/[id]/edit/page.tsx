@@ -9,12 +9,12 @@ import {
   listManagedStoreIds,
   listStores,
 } from "@/lib/data";
-import { ROLE_LABEL } from "@/lib/roles";
+import { ROLE_LABEL, isOffice } from "@/lib/roles";
 import { Notice, type SP } from "@/components/ui/Notice";
 import { endCover, grantCover, setEmployeeActive, updateEmployee } from "../../../actions";
 import { AccessFields } from "../../AccessFields";
 import { savePayRate } from "../../people-actions";
-import { displayPhone, listRates } from "@/lib/people";
+import { displayPhone, listPayMethods, listRates } from "@/lib/people";
 import { formatCents } from "@/lib/money";
 import { ResetPin } from "./ResetPin";
 
@@ -38,14 +38,16 @@ export default async function EditEmployeePage({
   const emp = await getEmployee(id);
   if (!emp) notFound();
 
-  const [managed, allStores, access, covers, rates] = await Promise.all([
+  const [managed, allStores, access, covers, rates, methods] = await Promise.all([
     listManagedStoreIds(me.id, me.role),
     listStores(),
     listAccess(id),
     listActiveCovers(id),
     listRates(),
+    isOffice(me.role) ? listPayMethods() : Promise.resolve(new Map<string, "check" | "cash">()),
   ]);
   const rate = rates.get(id);
+  const method = methods.get(id) ?? null;
   const phone = displayPhone(emp);
   const canEdit = canManageEmployee(me, emp, managed);
   const stores = allStores.filter((s) => managed.has(s.id) && s.active);
@@ -87,12 +89,13 @@ export default async function EditEmployeePage({
               home={emp.home_store_id}
               allowed={[...allowed]}
               manages={[...manages]}
-              isOwner={me.role === "owner"}
+              isOwner={isOffice(me.role)}
+              canMakeOwner={me.role === "owner"}
             />
             <button className="btn-primary">Save</button>
           </form>
 
-          {me.role === "owner" && (
+          {isOffice(me.role) && (
             <form action={savePayRate} className="flex flex-col gap-3 card p-4">
               <h2 className="section-title">Pay</h2>
               <input type="hidden" name="id" value={emp.id} />
@@ -104,10 +107,21 @@ export default async function EditEmployeePage({
                   <span className="text-muted">/ hr</span>
                 </span>
               </label>
+              <fieldset className="flex flex-col gap-1">
+                <span className="text-sm font-medium">Paid by</span>
+                <span className="grid grid-cols-2 gap-2">
+                  {(["check", "cash"] as const).map((m) => (
+                    <label key={m} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-white font-semibold has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white">
+                      <input type="radio" name="pay_method" value={m} defaultChecked={method === m} className="sr-only" />
+                      {m === "check" ? "Check" : "Cash"}
+                    </label>
+                  ))}
+                </span>
+              </fieldset>
               <p className="text-sm text-muted">
-                {rate ? `Now ${formatCents(rate)}/hr. ` : ""}Overtime over 40 hours a week is paid at 1.5x. Only you can see pay.
+                {rate ? `Now ${formatCents(rate)}/hr. ` : ""}Overtime over 40 hours a week is paid at 1.5x. Only the owner and HR see pay.
               </p>
-              <button className="btn-secondary">Save rate</button>
+              <button className="btn-secondary">Save pay</button>
             </form>
           )}
 

@@ -7,7 +7,7 @@ import { HomeStoreSelect, RoleSelect, StoreChecks } from "../fields";
 
 const initial: InviteState = { error: null };
 
-export function InviteForm({ stores, isOwner }: { stores: Store[]; isOwner: boolean }) {
+export function InviteForm({ stores, isOwner, canMakeOwner }: { stores: Store[]; isOwner: boolean; canMakeOwner: boolean }) {
   const [state, action, pending] = useActionState(inviteEmployee, initial);
 
   if (state.created) {
@@ -41,7 +41,7 @@ export function InviteForm({ stores, isOwner }: { stores: Store[]; isOwner: bool
         <span className="text-sm font-medium">6-digit PIN (leave blank to make one up for them)</span>
         <input name="pin" className="field font-heading tracking-widest" inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="off" />
       </label>
-      <RoleSelect allowAll={isOwner} />
+      <RoleSelect allowAll={isOwner} canMakeOwner={canMakeOwner} />
       <HomeStoreSelect stores={stores} />
       <StoreChecks name="allowed" label="Also allowed to work at" stores={stores} checked={new Set()} />
       {isOwner && (

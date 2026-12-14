@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidPin, generatePin, normalizeUsPhone, toLoginEmail } from "@/lib/login-id";
 import { parseDollars } from "@/lib/money";
 import { CHANGE_SAFE, DEFAULT_UNITS } from "@/lib/change-safe";
-import { ROLES, type Role } from "@/lib/roles";
+import { ROLES, isOffice, type Role } from "@/lib/roles";
 import { canManageEmployee, getEmployee, listManagedStoreIds } from "@/lib/data";
 
 const NO_SECRET =
@@ -141,7 +141,7 @@ export async function inviteEmployee(_prev: InviteState, form: FormData): Promis
     p_role: role,
     p_home_store: home,
     p_allowed: allowed,
-    p_manages: me.role === "owner" && role === "manager" ? manages : [],
+    p_manages: isOffice(me.role) && role === "manager" ? manages : [],
   });
   if (attachErr) {
     await admin.auth.admin.deleteUser(created.user.id);
@@ -172,9 +172,10 @@ export async function updateEmployee(form: FormData) {
   const role = str(form, "role") as Role;
   const home = str(form, "home_store_id") || null;
   if (!ROLES.includes(role)) back(path, { error: "Pick a role." });
-  if (me.role === "manager" && (role === "manager" || role === "owner")) {
-    back(path, { error: "Only the owner can make someone a manager or owner." });
+  if (me.role === "manager" && (role === "manager" || role === "hr" || role === "owner")) {
+    back(path, { error: "Only the owner or HR can make someone a manager." });
   }
+  if (me.role !== "owner" && role === "owner" && emp.role !== "owner") back(path, { error: "Only the owner can make someone an owner." });
 
   const phoneRaw = str(form, "contact_phone");
   const contactPhone = phoneRaw ? normalizeUsPhone(phoneRaw) : null;
@@ -218,7 +219,7 @@ export async function updateEmployee(form: FormData) {
   };
 
   await syncKind("allowed", wantAllowed);
-  if (me.role === "owner") {
+  if (isOffice(me.role)) {
     await syncKind("manages", role === "manager" ? new Set(form.getAll("manages").map(String)) : new Set());
   }
 
