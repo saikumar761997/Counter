@@ -11,17 +11,21 @@ export function AccessFields({
   allowed,
   manages,
   isOwner,
+  canMakeOwner = isOwner,
 }: {
   stores: Store[];
   role: Role;
   home: string | null;
   allowed: string[];
   manages: string[];
+  /** Owner or HR: every role, managed stores. */
   isOwner: boolean;
+  /** Only the owner can make someone an owner. */
+  canMakeOwner?: boolean;
 }) {
   const [role, setRole] = useState<Role>(initialRole);
   const [home, setHome] = useState(initialHome ?? "");
-  const roles = isOwner ? ROLES : (["cashier", "shift_lead"] as const);
+  const roles = isOwner ? ROLES.filter((r) => r !== "owner" || canMakeOwner || initialRole === "owner") : (["cashier", "shift_lead"] as const);
   const label = (s: Store) => `${s.number ? `#${s.number} ` : ""}${s.name}`;
   const others = stores.filter((s) => s.id !== home);
 

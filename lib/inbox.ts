@@ -250,7 +250,7 @@ export async function loadInbox(me: Profile, stores: Store[], allStores: Store[]
       key: `msg-${m.id}-${m.bumps}`,
       tone: m.tags.includes("urgent") ? "red" : "blue",
       context: `${nameOf(m.store_id)} · ${first(m.author_id)}${m.bumps > 0 ? ` · ★ asked ${m.bumps + 1}×` : ""}`,
-      when: formatTime(m.created_at),
+      when: nyDate(m.created_at) === snap.today ? formatTime(m.created_at) : `${new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(new Date(m.created_at))} ${formatTime(m.created_at)}`,
       title: `“${text.length > 80 ? `${text.slice(0, 77)}…` : text}”`,
       photo: m.photos[0]?.url ?? null,
       actions: [

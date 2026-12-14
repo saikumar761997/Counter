@@ -28,7 +28,7 @@ export async function TeamTab({ store, now }: { store: Store; me: Profile; manag
     supabase.from("time_entries").select("user_id").eq("store_id", store.id).gt("clock_in", since).limit(2000),
     supabase.from("time_entries").select("user_id").eq("store_id", store.id).is("clock_out", null),
   ]);
-  const active = employees.filter((e) => e.active && e.role !== "owner");
+  const active = employees.filter((e) => e.active && e.role !== "owner" && e.role !== "hr");
   const knows = await storesByPerson(active);
   const storeName = new Map(allStores.map((s) => [s.id, shortStoreName(s.name)]));
   const week = weekMinutes(monday, data);

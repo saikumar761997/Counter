@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
 import { listManagedStoreIds, listStores } from "@/lib/data";
+import { isOffice } from "@/lib/roles";
 import { InviteForm } from "./InviteForm";
 
 export default async function NewEmployeePage() {
@@ -15,7 +16,7 @@ export default async function NewEmployeePage() {
       {stores.length === 0 ? (
         <p className="text-muted">Add a store first.</p>
       ) : (
-        <InviteForm stores={stores} isOwner={me.role === "owner"} />
+        <InviteForm stores={stores} isOwner={isOffice(me.role)} canMakeOwner={me.role === "owner"} />
       )}
     </>
   );

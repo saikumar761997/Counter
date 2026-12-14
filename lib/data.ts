@@ -62,7 +62,7 @@ export async function getStore(id: string): Promise<Store | null> {
 /** Stores the caller manages: all for owner, "manages" rows for a manager. */
 export async function listManagedStoreIds(meId: string, role: Role): Promise<Set<string>> {
   const supabase = await createClient();
-  if (role === "owner") {
+  if (role === "owner" || role === "hr") {
     const { data } = await supabase.from("stores").select("id");
     return new Set((data ?? []).map((s) => s.id as string));
   }
@@ -116,7 +116,8 @@ export function canManageEmployee(
 ): boolean {
   if (emp.id === me.id) return false;
   if (me.role === "owner") return true;
+  if (me.role === "hr") return emp.role !== "owner";
   if (me.role !== "manager") return false;
-  if (emp.role === "manager" || emp.role === "owner") return false;
+  if (emp.role === "manager" || emp.role === "hr" || emp.role === "owner") return false;
   return emp.home_store_id !== null && managed.has(emp.home_store_id);
 }

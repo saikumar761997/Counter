@@ -6,7 +6,7 @@ import { businessDate, formatDay } from "@/lib/business-date";
 import { addDays, periodFor, weekdayOf } from "@/lib/pay";
 import { formatCents } from "@/lib/money";
 import { buildPayRows, getPaySettings, listEntries, listRates, minutesByUser } from "@/lib/people";
-import { hasRoleAtLeast } from "@/lib/roles";
+import { ROLE_LABEL, isOffice } from "@/lib/roles";
 import { shortStoreName, sortStores } from "@/lib/store-colors";
 import { loadSnapshot } from "@/lib/store-snapshot";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +24,8 @@ type CloseRow = { store_id: string; business_date: string; balanced: boolean | n
 /** More: the business at a glance (pay, the week, team) and the rules that apply to every store. */
 export default async function MorePage() {
   const me = await requireProfile("manager");
-  const isOwner = hasRoleAtLeast(me.role, "owner");
+  const isOwner = isOffice(me.role);
+  const realOwner = me.role === "owner";
   const now = new Date(nowMs());
   const today = businessDate(now);
   const monday = addDays(today, -weekdayOf(today));
@@ -44,7 +45,7 @@ export default async function MorePage() {
           .select("store_id, business_date, balanced, cash_over_short_cents, counted_scratch_cents")
           .in("store_id", ids)
           .eq("status", "submitted")
-          .gte("business_date", addDays(monday, -7))
+          .gte("business_date", addDays(today, -14))
       : none,
     listEntries(monday, addDays(monday, 7)),
     isOwner ? listEntries(period.start, period.end) : Promise.resolve([]),
@@ -54,27 +55,31 @@ export default async function MorePage() {
     isOwner ? supabase.from("carton_brands").select("name").eq("active", true) : none,
   ]);
 
-  // The week so far vs the same days last week.
+  // The last 7 nights (ending tonight once tonight is closed) vs the 7 before. A rolling window,
+  // so Monday afternoon shows a full week instead of zeros and "▼ 100%".
   const closes = (closesRes.data ?? []) as CloseRow[];
+  const end = closes.some((c) => c.business_date === today) ? today : addDays(today, -1);
+  const from = addDays(end, -6);
   const thisWeek = closes.filter((c) => c.business_date >= monday);
-  const lastWeek = closes.filter((c) => c.business_date < monday && c.business_date <= addDays(today, -7));
-  const scratch = thisWeek.reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0);
-  const scratchBefore = lastWeek.reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0);
-  const change = scratchBefore > 0 ? Math.round(((scratch - scratchBefore) / scratchBefore) * 100) : null;
-  const cash = thisWeek.reduce((s, c) => s + Number(c.cash_over_short_cents ?? 0), 0);
-  const shortCount = thisWeek.filter((c) => Number(c.cash_over_short_cents ?? 0) < 0).length;
-  const balanced = thisWeek.filter((c) => c.balanced === true).length;
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const perDay = days.map((d) => thisWeek.filter((c) => c.business_date === d).reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0));
+  const recent = closes.filter((c) => c.business_date >= from && c.business_date <= end);
+  const before = closes.filter((c) => c.business_date >= addDays(from, -7) && c.business_date < from);
+  const scratch = recent.reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0);
+  const scratchBefore = before.reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0);
+  const change = scratchBefore > 0 && before.length >= recent.length ? Math.round(((scratch - scratchBefore) / scratchBefore) * 100) : null;
+  const cash = recent.reduce((s, c) => s + Number(c.cash_over_short_cents ?? 0), 0);
+  const shortCount = recent.filter((c) => Number(c.cash_over_short_cents ?? 0) < 0).length;
+  const balanced = recent.filter((c) => c.balanced === true).length;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
+  const perDay = days.map((d) => recent.filter((c) => c.business_date === d).reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0));
   const maxDay = Math.max(1, ...perDay);
   const balancedBy = new Map<string, number>();
-  for (const c of thisWeek) if (c.balanced) balancedBy.set(c.store_id, (balancedBy.get(c.store_id) ?? 0) + 1);
+  for (const c of recent) if (c.balanced) balancedBy.set(c.store_id, (balancedBy.get(c.store_id) ?? 0) + 1);
   const best = [...balancedBy.entries()].sort((a, b) => b[1] - a[1])[0];
   const bestName = best ? shortStoreName(stores.find((s) => s.id === best[0])?.name ?? "") : null;
 
   // Team and coverage.
   const onNow = snap.facts.flatMap((f) => f.onShift);
-  const team = snap.employees.filter((e) => e.active && e.role !== "owner");
+  const team = snap.employees.filter((e) => e.active && !isOffice(e.role));
   // Same count as Today: shifts still to come today plus the next 6 days.
   const gaps = snap.facts.reduce((n, f) => n + f.today.filter((t) => !t.over).reduce((m, t) => m + t.gaps, 0) + f.weekGaps.reduce((m, d) => m + d.gaps, 0), 0);
   const openRequests = snap.facts.reduce((n, f) => n + f.openRequests, 0);
@@ -104,7 +109,7 @@ export default async function MorePage() {
           <h1 className="truncate font-heading text-[24px] leading-tight font-extrabold">{isOwner ? (orgName ?? "Your stores") : me.full_name.split(" ")[0]}</h1>
           <p className="truncate text-[13px] font-semibold text-muted">
             {isOwner
-              ? `Owner · ${stores.length} store${stores.length === 1 ? "" : "s"} · ${team.length} people`
+              ? `${ROLE_LABEL[me.role]} · ${stores.length} store${stores.length === 1 ? "" : "s"} · ${team.length} people`
               : `Manager · ${stores.map((s) => shortStoreName(s.name)).join(", ") || "no stores yet"}`}
           </p>
         </div>
@@ -169,11 +174,11 @@ export default async function MorePage() {
         </section>
       )}
 
-      {isOwner && (
+      {isOwner && recent.length + before.length > 0 && (
         <section className="card -mt-2 px-4 pt-4 pb-3.5">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="eyebrow">This week, all stores</h2>
-            <span className="text-[12px] font-semibold text-faint">{thisWeek.length} closes</span>
+            <h2 className="eyebrow">Last 7 nights, all stores</h2>
+            <span className="text-[12px] font-semibold text-faint">{recent.length} closes</span>
           </div>
           <div className="grid grid-cols-3 gap-1">
             <div>
@@ -181,7 +186,7 @@ export default async function MorePage() {
               <p className="text-[12px] font-semibold text-muted">scratch sold</p>
               {change !== null && (
                 <p className={`text-[11.5px] font-extrabold ${change >= 0 ? "text-ok" : "text-[#c4320a]"}`}>
-                  {change >= 0 ? "▲" : "▼"} {Math.abs(change)}% vs last week
+                  {change === 0 ? "Same as the week before" : `${change > 0 ? "▲" : "▼"} ${Math.abs(change)}% vs the week before`}
                 </p>
               )}
             </div>
@@ -196,7 +201,7 @@ export default async function MorePage() {
             <div>
               <p className="font-heading text-[20px] font-extrabold tnum">
                 {balanced}
-                <span className="text-[15px] text-faint">/{thisWeek.length}</span>
+                <span className="text-[15px] text-faint">/{recent.length}</span>
               </p>
               <p className="text-[12px] font-semibold text-muted">balanced</p>
               {bestName && <p className="text-[11.5px] font-extrabold text-ok">best: {bestName}</p>}
@@ -206,15 +211,15 @@ export default async function MorePage() {
             {perDay.map((v, i) => (
               <i
                 key={days[i]}
-                className={`block flex-1 rounded-[5px] ${days[i] === today ? "bg-ink" : days[i] > today ? "bg-[#f1f0ec]" : "bg-[#e4e3de]"}`}
-                style={{ height: days[i] > today ? "12%" : `${Math.max(12, (v / maxDay) * 100)}%` }}
+                className={`block flex-1 rounded-[5px] ${days[i] === end ? "bg-ink" : "bg-[#e4e3de]"}`}
+                style={{ height: `${Math.max(12, (v / maxDay) * 100)}%` }}
               />
             ))}
           </div>
           <div className="mt-1 flex gap-[5px]">
-            {WD.map((d, i) => (
-              <span key={i} className={`flex-1 text-center text-[10.5px] font-bold ${days[i] === today ? "text-ink" : "text-faint"}`}>
-                {d}
+            {days.map((day) => (
+              <span key={day} className={`flex-1 text-center text-[10.5px] font-bold ${day === end ? "text-ink" : "text-faint"}`}>
+                {WD[weekdayOf(day)]}
               </span>
             ))}
           </div>
@@ -248,7 +253,8 @@ export default async function MorePage() {
       </Group>
 
       {isOwner && (
-        <Group title="Rules for every store">
+        <Group title={realOwner ? "Rules for every store" : "Pay rules"}>
+          {realOwner && (<>
           <Row
             href="/settings/checklists"
             icon={ListChecks}
@@ -257,6 +263,7 @@ export default async function MorePage() {
             sub={`${tasks.filter((t) => t.kind === "opening").length} opening · ${tasks.filter((t) => t.kind === "closing").length} closing`}
           />
           <Row href="/settings/cartons" icon={Package} tint="bg-[#eef4ff] text-[#3538cd]" title="Carton brands" sub={`${brands.size} counted at close`} />
+          </>)}
           <Row
             href="/settings/employees/pay?rules=1#pay-settings"
             icon={Clock}
@@ -264,13 +271,13 @@ export default async function MorePage() {
             title="Pay rules"
             sub={`${settings.kind === "weekly" ? "Weekly" : "Every 2 weeks"} · overtime after 40h`}
           />
-          <Row
+          {realOwner && <Row
             href="/settings/stores"
             icon={Bell}
             tint="bg-[#f4f3ff] text-[#6941c6]"
             title="Stores & alerts"
             sub={`Hours · "not open" alert at ${alertsOn} of ${stores.length}`}
-          />
+          />}
         </Group>
       )}
 
