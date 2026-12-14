@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Clock, PencilLine, Store as StoreIcon, Ticket, UserPlus, UserX, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardCheck, MessageSquare, ChevronRight, Clock, PencilLine, Store as StoreIcon, Ticket, UserPlus, UserX, Users, type LucideIcon } from "lucide-react";
 import type { Profile } from "@/lib/auth";
 import type { InboxItem } from "@/lib/inbox";
 import type { HrData } from "@/lib/hr";
@@ -12,8 +12,9 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { Action } from "@/components/now/ActionButton";
 
 /** Which of the owner's inbox cards matter to HR: people and coverage, not stock or requests. */
-export function hrTodos(items: InboxItem[]): InboxItem[] {
+export function hrTodos(items: InboxItem[], everything = false): InboxItem[] {
   const kinds = ["gap-", "open-", "long-", "edit-", "week-"];
+  if (everything) return items.slice(0, 6);
   return items.filter((i) => kinds.some((k) => i.key.startsWith(k))).slice(0, 4);
 }
 
@@ -23,6 +24,9 @@ const TODO_ICON: [string, LucideIcon][] = [
   ["long-", Clock],
   ["edit-", PencilLine],
   ["week-", CalendarDays],
+  ["msg-", MessageSquare],
+  ["stock-", Ticket],
+  ["close-", ClipboardCheck],
 ];
 const TONE = {
   red: { bg: "#fef3f2", fg: "#d92d20" },
@@ -37,8 +41,7 @@ function money(cents: number): string {
 function Todo({ i }: { i: InboxItem }) {
   const Icon = TODO_ICON.find(([k]) => i.key.startsWith(k))?.[1] ?? CalendarDays;
   const tone = TONE[i.tone];
-  const store = i.context.split(" · ")[0];
-  const sub = [store, i.why].filter(Boolean).join(" · ");
+  const sub = [i.context, i.when, i.why].filter(Boolean).join(" · ");
   return (
     <li className="card px-4 py-4">
       <div className="flex items-start gap-3">
