@@ -78,7 +78,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   return (
     <>
       <div className="flex items-center justify-between">
-        <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
+        <Link href={me.role === "hr" ? "/team" : "/settings/employees"} className="text-sm font-semibold text-muted">← {me.role === "hr" ? "Team" : "People"}</Link>
         {canEdit && (
           <Link href={`/settings/employees/${id}/edit`} className="flex items-center gap-1.5 text-sm font-semibold text-accent">
             <Pencil size={15} aria-hidden /> Edit
