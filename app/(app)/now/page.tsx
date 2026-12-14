@@ -88,7 +88,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const stores = sortStores(all.filter((s) => s.active && managed.has(s.id)));
   const inbox = await loadInbox(me, stores, all, managed, now);
   const { items, strip, briefing, payday, kpis } = inbox;
-  if (me.role === "hr") {
+  if (me.role === "hr" || me.role === "owner") {
     const data = await loadHr(now);
     const days = Array.from({ length: 7 }, (_, n) => addDays(data.today, n));
     const sched = await loadSchedule(days[0], days[6]);
@@ -97,7 +97,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <>
         <AutoRefresh renderedAt={now.getTime()} seconds={90} />
         <Notice msg={msg} error={error} />
-        <HrHome me={me} data={data} todos={hrTodos(items)} gapsThisWeek={gaps} now={now} />
+        <HrHome me={me} data={data} todos={hrTodos(items, me.role === "owner")} gapsThisWeek={gaps} now={now} />
       </>
     );
   }
