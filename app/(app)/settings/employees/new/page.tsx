@@ -11,7 +11,7 @@ export default async function NewEmployeePage() {
 
   return (
     <>
-      <Link href="/settings/employees" className="text-sm font-semibold text-muted">← People</Link>
+      <Link href={me.role === "hr" ? "/team" : "/settings/employees"} className="text-sm font-semibold text-muted">← {me.role === "hr" ? "Team" : "People"}</Link>
       <h1 className="font-heading text-[28px] leading-tight font-bold">Add employee</h1>
       {stores.length === 0 ? (
         <p className="text-muted">Add a store first.</p>

@@ -52,7 +52,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <Link href="/settings" className="text-sm font-semibold text-muted">← More</Link>
+      {me.role !== "hr" && <Link href="/settings" className="text-sm font-semibold text-muted">← More</Link>}
       <div className="flex items-center justify-between">
         <h1 className="font-heading text-[28px] leading-tight font-bold">Pay</h1>
         <Link href="/timesheet" className="text-[13px] font-semibold text-muted">Timesheets ›</Link>

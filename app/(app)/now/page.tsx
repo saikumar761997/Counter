@@ -7,67 +7,20 @@ import { formatDay, formatTime } from "@/lib/business-date";
 import { formatCents } from "@/lib/money";
 import { greeting } from "@/lib/now";
 import { sortStores } from "@/lib/store-colors";
-import { loadInbox, type InboxAction, type InboxItem } from "@/lib/inbox";
+import { loadInbox, type InboxItem } from "@/lib/inbox";
 import { Notice } from "@/components/ui/Notice";
 import { AutoRefresh } from "@/components/now/AutoRefresh";
 import { SwipeCard } from "@/components/now/SwipeCard";
 import { MyShift } from "@/components/now/MyShift";
-import { managerClockOut, reviewTimeEdit } from "../time/actions";
-import { setRequestDone } from "../messages/actions";
+import { Action } from "@/components/now/ActionButton";
+import { HrHome, hrTodos } from "@/components/hr/HrHome";
+import { loadHr } from "@/lib/hr";
+import { loadSchedule } from "@/lib/schedule-data";
+import { dayGaps } from "@/lib/schedule";
+import { addDays } from "@/lib/pay";
 
 function nowMs(): number {
   return Date.now();
-}
-
-const BTN: Record<string, string> = {
-  primary: "bg-ink text-white",
-  red: "bg-[#d92d20] text-white",
-  green: "bg-ok text-white",
-  plain: "bg-[#efeeea] text-ink",
-};
-const btn = (style?: string) => `flex min-h-11 flex-1 items-center justify-center rounded-2xl px-3 text-[14px] font-extrabold transition active:scale-[0.98] ${BTN[style ?? "plain"]}`;
-
-function Action({ a }: { a: InboxAction }) {
-  if (a.kind === "link") {
-    const external = a.href.startsWith("tel:") || a.href.startsWith("sms:");
-    return external ? (
-      <a href={a.href} className={btn(a.style)}>
-        {a.label}
-      </a>
-    ) : (
-      <Link href={a.href} className={btn(a.style)}>
-        {a.label}
-      </Link>
-    );
-  }
-  if (a.kind === "done") {
-    return (
-      <form action={setRequestDone} className="flex flex-1">
-        <input type="hidden" name="message_id" value={a.messageId} />
-        <input type="hidden" name="back" value="/now" />
-        <button className={btn("green")}>{a.label}</button>
-      </form>
-    );
-  }
-  if (a.kind === "edit") {
-    return (
-      <form action={reviewTimeEdit} className="flex flex-1">
-        <input type="hidden" name="entry_id" value={a.entryId} />
-        <input type="hidden" name="decision" value={a.decision} />
-        <input type="hidden" name="back" value="/now" />
-        <button className={btn(a.style)}>{a.label}</button>
-      </form>
-    );
-  }
-  return (
-    <form action={managerClockOut} className="flex flex-1">
-      <input type="hidden" name="entry_id" value={a.entryId} />
-      <input type="hidden" name="date" value={a.date} />
-      <input type="hidden" name="time" value={a.time} />
-      <input type="hidden" name="back" value="/now" />
-      <button className={btn("primary")}>{a.label}</button>
-    </form>
-  );
 }
 
 function Card({ i }: { i: InboxItem }) {
@@ -135,6 +88,19 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const stores = sortStores(all.filter((s) => s.active && managed.has(s.id)));
   const inbox = await loadInbox(me, stores, all, managed, now);
   const { items, strip, briefing, payday, kpis } = inbox;
+  if (me.role === "hr") {
+    const data = await loadHr(now);
+    const days = Array.from({ length: 7 }, (_, n) => addDays(data.today, n));
+    const sched = await loadSchedule(days[0], days[6]);
+    const gaps = days.reduce((n, d) => n + dayGaps(d, sched), 0);
+    return (
+      <>
+        <AutoRefresh renderedAt={now.getTime()} seconds={90} />
+        <Notice msg={msg} error={error} />
+        <HrHome me={me} data={data} todos={hrTodos(items)} gapsThisWeek={gaps} now={now} />
+      </>
+    );
+  }
   const open = strip.filter((s) => s.who !== "—").length;
   const dayLabel = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "short", day: "numeric" }).format(now);
   const reds = items.filter((i) => i.tone !== "blue").length;
