@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Phone } from "lucide-react";
+import { ChevronRight, Inbox, Package, Phone, Settings2, Ticket, type LucideIcon } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { getStore, listManagedStoreIds, listStores } from "@/lib/data";
 import { formatTime } from "@/lib/business-date";
@@ -31,7 +31,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const [store, managed, all] = await Promise.all([getStore(id), listManagedStoreIds(me.id, me.role), listStores()]);
   if (!store || !managed.has(id)) notFound();
   const now = new Date(nowMs());
-  const color = storeColors(all).get(id)?.dot ?? "#98a2b3";
+  const color = storeColors(all).get(id)?.dot ?? "#9a9ea6";
   const snap = await loadSnapshot([store], now);
   const f = snap.facts[0];
   const health = storeHealth(f, { fill: (d) => `/stores/${id}/week${d ? `?day=${d}` : ""}`, closes: `/stores/${id}/closes`, requests: `/messages?store=${id}` });
@@ -64,15 +64,19 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   return (
     <>
       <AutoRefresh renderedAt={now.getTime()} seconds={120} />
-      <Link href="/stores" className="-mt-2 text-sm font-semibold text-muted">
-        ‹ Stores
-      </Link>
-      <div className="-mt-4 flex items-center gap-2.5">
-        <span className="size-3 rounded-full" style={{ background: color }} />
-        <h1 className="font-heading text-[30px] leading-tight font-extrabold tracking-[-0.02em]">{shortStoreName(store.name)}</h1>
-        <span className="ml-auto">
-          <StatusPill status={health.status} />
-        </span>
+      <div
+        className="-mx-5 -mt-[max(env(safe-area-inset-top),20px)] px-5 pt-[max(env(safe-area-inset-top),20px)] pb-1"
+        style={{ background: `linear-gradient(180deg, ${color}26 0%, ${color}0d 60%, ${color}00 100%)` }}
+      >
+        <Link href="/stores" className="text-[14px] font-bold" style={{ color }}>
+          ‹ Stores
+        </Link>
+        <div className="mt-2 flex items-end gap-2.5">
+          <h1 className="font-heading text-[40px] leading-none font-extrabold">{shortStoreName(store.name)}</h1>
+          <span className="mb-1 ml-auto">
+            <StatusPill status={health.status} />
+          </span>
+        </div>
       </div>
       <Notice msg={sp.msg} error={sp.error} />
 
@@ -94,7 +98,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                   </span>
                 </span>
                 {phone && (
-                  <a href={`tel:${phone.e164}`} className="grid size-10 place-items-center rounded-xl bg-[#f2f4f7]" aria-label={`Call ${p.name}`}>
+                  <a href={`tel:${phone.e164}`} className="grid size-10 place-items-center rounded-full bg-ink text-white" aria-label={`Call ${p.name}`}>
                     <Phone size={17} aria-hidden />
                   </a>
                 )}
@@ -158,15 +162,19 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         )}
       </Link>
 
-      <nav className="card -mt-2 divide-y divide-[#f2f4f7] overflow-hidden">
+      <nav className="card -mt-2 divide-y divide-[#f1f0ec] overflow-hidden">
         <Line
           href={`/stock?store=${id}`}
           title="Lottery"
+          icon={Ticket}
+          tint="bg-[#eef4ff] text-[#3538cd]"
           sub={`${f.activePacks} packs${f.almostOutBins.length ? ` · bin${f.almostOutBins.length > 1 ? "s" : ""} ${f.almostOutBins.slice(0, 4).join(", ")} almost out` : ""}${f.emptyBins.length ? ` · ${f.emptyBins.length} empty` : ""}`}
         />
         <Line
           href={`/stock?store=${id}`}
           title="Cartons"
+          icon={Package}
+          tint="bg-[#fff6ed] text-[#c4320a]"
           sub={
             cartons.length
               ? cartons
@@ -176,8 +184,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
               : "Counts show after the first close"
           }
         />
-        <Line href={`/messages?store=${id}`} title="Requests" sub={`${f.openRequests} open · ${doneRes.count ?? 0} done this month`} />
-        <Line href={`/stores/${id}/team`} title="Team & setup" sub="Who works here, hours, bins, checklists" />
+        <Line href={`/messages?store=${id}`} title="Requests" icon={Inbox} tint="bg-[#f4f3ff] text-[#6941c6]" sub={`${f.openRequests} open · ${doneRes.count ?? 0} done this month`} />
+        <Line href={`/stores/${id}/team`} title="Team & setup" icon={Settings2} tint="bg-[#f1f0ec] text-[#3d4148]" sub="Who works here, hours, bins, checklists" />
       </nav>
     </>
   );
@@ -213,11 +221,14 @@ function Row({
   );
 }
 
-function Line({ href, title, sub }: { href: string; title: string; sub: string }) {
+function Line({ href, title, sub, icon: Icon, tint }: { href: string; title: string; sub: string; icon: LucideIcon; tint: string }) {
   return (
     <Link href={href} className="flex items-center gap-3 px-4 py-3 active:bg-canvas">
+      <span className={`grid size-[38px] shrink-0 place-items-center rounded-xl ${tint}`}>
+        <Icon size={19} aria-hidden />
+      </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14.5px] font-bold">{title}</span>
+        <span className="block text-[15px] font-bold">{title}</span>
         <span className="block truncate text-[12.5px] font-semibold text-muted">{sub}</span>
       </span>
       <ChevronRight size={18} className="text-faint" aria-hidden />

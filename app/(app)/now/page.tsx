@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Phone } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 import { requireProfile } from "@/lib/auth";
 import { listManagedStoreIds, listStores } from "@/lib/data";
 import { formatDay, formatTime } from "@/lib/business-date";
@@ -21,9 +23,9 @@ const BTN: Record<string, string> = {
   primary: "bg-ink text-white",
   red: "bg-[#d92d20] text-white",
   green: "bg-ok text-white",
-  plain: "bg-[#f2f4f7] text-ink",
+  plain: "bg-[#efeeea] text-ink",
 };
-const btn = (style?: string) => `flex min-h-10 flex-1 items-center justify-center rounded-xl px-3 text-[13.5px] font-extrabold ${BTN[style ?? "plain"]}`;
+const btn = (style?: string) => `flex min-h-11 flex-1 items-center justify-center rounded-2xl px-3 text-[14px] font-extrabold transition active:scale-[0.98] ${BTN[style ?? "plain"]}`;
 
 function Action({ a }: { a: InboxAction }) {
   if (a.kind === "link") {
@@ -69,10 +71,10 @@ function Action({ a }: { a: InboxAction }) {
 }
 
 function Card({ i }: { i: InboxItem }) {
-  const tone = i.tone === "red" ? "#d92d20" : i.tone === "amber" ? "#f79009" : "#98a2b3";
+  const tone = i.tone === "red" ? "text-[#d92d20]" : i.tone === "amber" ? "text-[#b54708]" : "text-faint";
   return (
     <SwipeCard itemKey={i.key} messageId={i.swipeDone?.messageId}>
-      <article className="card relative overflow-hidden px-4 py-3.5" style={{ boxShadow: `inset 3px 0 0 ${tone}, 0 1px 2px rgba(16,24,40,.05)` }}>
+      <article className="card relative overflow-hidden px-4 py-4">
         <div className="flex gap-3">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-[12px] font-bold text-muted">
@@ -80,10 +82,10 @@ function Card({ i }: { i: InboxItem }) {
               <Link href={`/stores/${i.storeId}`} className="truncate">
                 {i.context}
               </Link>
-              {i.when && <span className="ml-auto shrink-0 font-semibold text-faint">{i.when}</span>}
+              {i.when && <span className={`ml-auto shrink-0 font-bold ${tone}`}>{i.when}</span>}
             </p>
-            <h3 className="mt-1.5 text-[16px] leading-snug font-extrabold tracking-[-0.01em]">{i.title}</h3>
-            {i.why && <p className="mt-0.5 text-[13px] font-semibold text-[#475467]">{i.why}</p>}
+            <h3 className="mt-1 font-heading text-[17px] leading-snug font-extrabold">{i.title}</h3>
+            {i.why && <p className="mt-0.5 text-[13px] font-semibold text-[#4a4d53]">{i.why}</p>}
           </div>
           {i.photo && (
             <a href={i.photo} target="_blank" rel="noreferrer" className="shrink-0">
@@ -93,28 +95,28 @@ function Card({ i }: { i: InboxItem }) {
           )}
         </div>
         {i.who && (
-          <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#abefc6] bg-[#f6fef9] px-2.5 py-2">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#dcfae6] text-[12px] font-extrabold text-ok">{i.who.name.charAt(0)}</span>
+          <div className="mt-3 flex items-center gap-2.5 rounded-2xl bg-canvas px-2.5 py-2">
+            <Avatar id={i.who.id} name={i.who.name} size="size-9 text-[12.5px] font-extrabold" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-extrabold">{i.who.name.split(" ")[0]}</span>
-              <span className="block truncate text-[12px] font-semibold text-[#475467]">{i.who.sub}</span>
+              <span className="block text-[14.5px] font-extrabold">{i.who.name.split(" ")[0]}</span>
+              <span className="block truncate text-[12px] font-semibold text-muted">{i.who.sub}</span>
             </span>
-            {i.who.call && (
-              <a href={i.who.call} className="grid size-9 place-items-center rounded-xl bg-white text-[15px]" aria-label={`Call ${i.who.name}`}>
-                📞
+            {i.who.ask && (
+              <a href={i.who.ask} className="rounded-full bg-white px-3.5 py-2 text-[13px] font-extrabold shadow-[0_1px_2px_rgba(20,20,10,0.06)]">
+                Text
               </a>
             )}
-            {i.who.ask ? (
-              <a href={i.who.ask} className="rounded-xl bg-ink px-3.5 py-2 text-[13px] font-extrabold text-white">
-                Ask
+            {i.who.call ? (
+              <a href={i.who.call} className="grid size-10 place-items-center rounded-full bg-ink text-white" aria-label={`Call ${i.who.name}`}>
+                <Phone size={17} aria-hidden />
               </a>
             ) : (
-              <span className="text-[12px] font-semibold text-muted">No phone</span>
+              !i.who.ask && <span className="text-[12px] font-semibold text-muted">No phone</span>
             )}
           </div>
         )}
         {i.actions.length > 0 && (
-          <div className="mt-2.5 flex gap-2">
+          <div className="mt-3 flex gap-2">
             {i.actions.map((a, n) => (
               <Action key={n} a={a} />
             ))}
@@ -141,36 +143,32 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     <>
       <AutoRefresh renderedAt={now.getTime()} seconds={90} />
       <Notice msg={msg} error={error} />
-      <div className="-mt-2">
-        <p className="text-[13px] font-bold text-muted">
-          {dayLabel} · {greeting(now)}, {me.full_name.split(" ")[0]}
+      <div>
+        <p className="flex items-center gap-2 text-[13px] font-bold text-muted">
+          <span className="live-dot" aria-hidden />
+          {dayLabel}
         </p>
-        {!briefing && (
-          <h1 className="mt-1 font-heading text-[27px] leading-[1.15] font-extrabold tracking-[-0.025em]">
-            {items.length === 0 ? (
-              <span className="text-ok">All good.</span>
-            ) : (
-              <>
-                <span className={reds ? "text-[#d92d20]" : "text-ink"}>
-                  {items.length} thing{items.length === 1 ? "" : "s"}
-                </span>{" "}
-                need{items.length === 1 ? "s" : ""} you.
-              </>
-            )}
-            <br />
-            {items.length === 0 ? "Nothing needs you." : "Everything else is fine."}
-          </h1>
-        )}
+        <h1 className="mt-1.5 font-heading text-[31px] leading-[1.08] font-extrabold">
+          {greeting(now)}, {me.full_name.split(" ")[0]}.
+          <br />
+          {items.length === 0 ? (
+            <span className="text-ok">Nothing needs you.</span>
+          ) : (
+            <span className={reds ? "text-[#d92d20]" : "text-faint"}>
+              {items.length} thing{items.length === 1 ? "" : "s"} need{items.length === 1 ? "s" : ""} you.
+            </span>
+          )}
+        </h1>
       </div>
 
       {briefing && (
-        <section className="-mt-2 rounded-[22px] bg-ink p-4 text-white">
+        <section className="rounded-[26px] bg-ink p-[18px] text-white">
           <p className="text-[12px] font-extrabold tracking-[0.07em] text-faint uppercase">☾ Last night · {formatDay(briefing.date)}</p>
-          <h1 className="mt-1.5 font-heading text-[22px] leading-tight font-extrabold tracking-[-0.02em]">
+          <h2 className="mt-1.5 font-heading text-[22px] leading-tight font-extrabold">
             {briefing.closed === briefing.stores ? `All ${briefing.stores} stores closed.` : `${briefing.closed} of ${briefing.stores} stores closed.`}
             <br />
             {briefing.clean === briefing.closed ? (briefing.closed ? "Every close was clean." : "") : `${briefing.clean} clean, ${briefing.closed - briefing.clean} to look at.`}
-          </h1>
+          </h2>
           <div className="mt-3 flex gap-6">
             <div>
               <p className="font-heading text-[20px] font-extrabold">{formatCents(briefing.scratchCents)}</p>
@@ -211,18 +209,24 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </section>
       )}
 
-      <nav className="-mt-2 flex gap-1.5 overflow-x-auto pb-1" aria-label="Stores">
+      <nav className="-mx-5 -mt-2 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" aria-label="Stores">
         {strip.map((s) => (
           <Link
             key={s.id}
             href={`/stores/${s.id}`}
-            className={`min-w-[64px] flex-1 rounded-[14px] px-2 py-2 text-center shadow-[0_1px_2px_rgba(16,24,40,0.06)] ${s.tone === "red" ? "bg-[#fef3f2]" : "bg-white"}`}
+            className="flex shrink-0 items-center gap-2 rounded-full bg-white py-[5px] pr-3.5 pl-[5px] shadow-[0_1px_2px_rgba(20,20,10,0.06)] active:opacity-80"
           >
-            <span className={`flex items-center justify-center gap-1 text-[12.5px] font-extrabold ${s.tone === "red" ? "text-[#b42318]" : ""}`}>
-              <i className={`size-[7px] shrink-0 rounded-full ${s.tone === "red" ? "bg-[#f04438]" : s.tone === "amber" ? "bg-[#f79009]" : "bg-[#12b76a]"}`} />
-              <span className="truncate">{s.name}</span>
+            <span className="rounded-full p-[2px]" style={{ boxShadow: `0 0 0 2px ${s.tone === "red" ? "#f04438" : s.tone === "amber" ? "#f79009" : s.dot}` }}>
+              {s.whoId ? (
+                <Avatar id={s.whoId} name={s.who} size="size-7 text-[11px] font-extrabold" />
+              ) : (
+                <span className="grid size-7 place-items-center rounded-full bg-[#fef3f2] text-[13px] font-extrabold text-[#b42318]">!</span>
+              )}
             </span>
-            <span className="block truncate text-[10.5px] font-bold text-muted">{s.who}</span>
+            <span className="leading-tight">
+              <span className="block text-[13.5px] font-extrabold">{s.name}</span>
+              <span className={`block text-[11.5px] font-semibold ${s.whoId ? "text-muted" : "text-[#b42318]"}`}>{s.whoId ? s.who : "nobody on"}</span>
+            </span>
           </Link>
         ))}
       </nav>
@@ -230,7 +234,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       {items.length > 0 ? (
         <section className="-mt-1 flex flex-col gap-2.5">
           <div className="flex items-baseline justify-between px-1">
-            <h2 className="text-[12px] font-extrabold tracking-[0.07em] text-faint uppercase">{briefing ? `Needs you · ${items.length}` : "Needs you"}</h2>
+            <h2 className="eyebrow">{briefing ? `Needs you · ${items.length}` : "Needs you"}</h2>
             <span className="text-[12px] font-semibold text-muted">Swipe → clear · ← tomorrow</span>
           </div>
           {items.map((i) => (
@@ -276,10 +280,14 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               {payday.missingRates ? ` · ${payday.missingRates} without a pay rate` : ""}
             </span>
           </span>
-          <span className="rounded-xl bg-[#f2f4f7] px-3 py-2 text-[13px] font-extrabold">Review</span>
+          <span className="rounded-full bg-[#efeeea] px-3.5 py-2 text-[13px] font-extrabold">Review</span>
         </Link>
         </SwipeCard>
       )}
+
+      <Link href="/messages" className="-mt-2 self-center text-[13.5px] font-bold text-muted">
+        All requests, open and done ›
+      </Link>
 
       <MyShift me={me} stores={all.filter((s) => s.active)} />
     </>

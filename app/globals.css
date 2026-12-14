@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0e1116;
+  --color-ink: #111214;
   --color-accent: #3538cd;
   --color-warn: #c4320a;
   --color-amber: #dc6803;
   --color-ok: #067647;
-  --color-muted: #667085;
-  --color-faint: #98a2b3;
-  --color-line: #eaecf0;
-  --color-canvas: #f5f6f8;
+  --color-muted: #6b6f76;
+  --color-faint: #9a9ea6;
+  --color-line: #ecebe6;
+  --color-canvas: #f7f7f5;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-heading: var(--font-inter), system-ui, sans-serif;
 }
@@ -22,27 +22,33 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-feature-settings: "cv11", "ss01";
+  font-optical-sizing: auto;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
 .font-heading {
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
+}
+/* Money and counts line up. */
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_1px_3px_rgba(16,24,40,0.04)];
+    @apply rounded-[22px] bg-white shadow-[0_1px_2px_rgba(20,20,10,0.04),0_4px_14px_rgba(20,20,10,0.04)];
   }
   .field {
-    @apply min-h-14 rounded-xl border border-[#d0d5dd] bg-white px-4 text-xl shadow-[0_1px_2px_rgba(16,24,40,0.05)] outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15;
+    @apply min-h-14 rounded-xl border border-[#d9d6cf] bg-white px-4 text-xl shadow-[0_1px_2px_rgba(20,20,10,0.04)] outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15;
   }
   .btn-primary {
-    @apply flex min-h-14 items-center justify-center gap-2 rounded-xl bg-ink px-5 text-lg font-semibold text-white shadow-[0_1px_2px_rgba(16,24,40,0.1)] transition active:scale-[0.98] disabled:opacity-50;
+    @apply flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-lg font-bold text-white shadow-[0_6px_16px_-8px_rgba(17,18,20,0.5)] transition active:scale-[0.98] disabled:opacity-50;
   }
   .btn-secondary {
-    @apply flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-5 font-semibold text-ink shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition active:scale-[0.98];
+    @apply flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-[#e2e0da] bg-white px-5 font-bold text-ink shadow-[0_1px_2px_rgba(20,20,10,0.04)] transition active:scale-[0.98];
   }
   .btn-ghost {
     @apply min-h-11 rounded-lg px-3 font-semibold text-accent transition active:bg-black/5;
@@ -51,7 +57,13 @@ body {
     @apply inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
   }
   .section-title {
-    @apply font-heading text-[17px] font-bold;
+    @apply font-heading text-[18px] font-extrabold;
+  }
+  .eyebrow {
+    @apply text-[12px] font-extrabold tracking-[0.08em] text-faint uppercase;
+  }
+  .soft-btn {
+    @apply flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#efeeea] px-4 text-[14px] font-extrabold text-ink transition active:scale-[0.98];
   }
 }
 
@@ -74,4 +86,14 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .pop-in { animation: none; }
+}
+
+/* Small green "live" dot next to page eyebrows. */
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #12b76a;
+  box-shadow: 0 0 0 4px rgba(18, 183, 106, 0.18);
 }

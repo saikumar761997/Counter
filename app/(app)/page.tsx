@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, Clock, Flame, MessageSquare, Plus, Send, Vault } from "lucide-react";
+import { AccountMenu } from "@/components/AccountMenu";
+import { storeColors } from "@/lib/store-colors";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { listStores } from "@/lib/data";
@@ -19,9 +21,9 @@ function nowMs(): number {
   return Date.now();
 }
 
-function greeting(): string {
+function partOfDay(): string {
   const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
 }
 
 type Note = { id: string; body: string; created_at: string; author: { full_name: string } | null };
@@ -95,7 +97,8 @@ export default async function HomePage({
 
   const otherDrafts = active.filter((s) => draftByStore.has(s.id) && s.id !== entry?.store_id);
   const streakMsg = noteStore ? streakLine(noteStore.name, streak) : null;
-  const today = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "short", day: "numeric" }).format(new Date());
+  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long" }).format(new Date());
+  const shiftColor = clockedStore ? (storeColors(active).get(clockedStore.id)?.dot ?? "#4f46e5") : "#4f46e5";
   const hasNotes = !!last?.note || recentNotes.length > 0;
 
   const notesList = (
@@ -114,7 +117,7 @@ export default async function HomePage({
         </div>
       )}
       {recentNotes.map((n, i) => (
-        <div key={n.id} className={`flex gap-3 px-4 py-3.5 ${i || last?.note ? "border-t border-[#f0f1f4]" : ""}`}>
+        <div key={n.id} className={`flex gap-3 px-4 py-3.5 ${i || last?.note ? "border-t border-[#f1f0ec]" : ""}`}>
           <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#eef4ff] text-accent">
             <MessageSquare size={17} aria-hidden />
           </span>
@@ -130,19 +133,27 @@ export default async function HomePage({
   );
 
   const streakCard = streakMsg && (
-    <div className="card flex items-center gap-3 px-4 py-3.5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#fffaeb] text-amber">
-        <Flame size={18} aria-hidden />
-      </span>
+    <div className="flex items-center gap-3 rounded-[20px] bg-[#fffaeb] px-4 py-3.5 text-[#93370d]">
+      <Flame size={20} className="shrink-0 text-[#f79009]" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{streakMsg.title}</span>
-        <span className="block text-[13px] text-muted">{streakMsg.sub}</span>
+        <span className="block font-bold">{streakMsg.title}</span>
+        <span className="block text-[13px] font-medium text-[#b54708]">{streakMsg.sub}</span>
       </span>
     </div>
   );
 
   return (
     <>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-bold text-muted">
+            {weekday} {partOfDay()}
+          </p>
+          <h1 className="mt-1 font-heading text-[31px] leading-[1.08] font-extrabold">Hi {me.full_name.split(" ")[0]}</h1>
+        </div>
+        <AccountMenu id={me.id} name={me.full_name} role={me.role} />
+      </div>
+
       {reason === "forbidden" && <p className="font-medium text-warn">That page is for managers and owners.</p>}
       <Notice msg={msg} error={error} />
 
@@ -162,56 +173,62 @@ export default async function HomePage({
       )}
 
       {entry && clockedStore ? (
-        <section className="flex flex-col gap-3 rounded-[22px] bg-ink p-5 text-white shadow-[0_12px_24px_-12px_rgba(16,24,40,0.5)]">
-          <div className="flex items-center justify-between">
-            <span className="pill bg-[#12b76a]/20 text-[#6ce9a6]">
-              <i className="size-1.5 rounded-full bg-[#32d583]" />
-              On shift · {clockedStore.name}
-            </span>
-            <span className="text-[13px] text-[#98a2b3]">since {formatTime(entry.clock_in)}</span>
-          </div>
-          <p className="font-heading text-[40px] leading-none font-bold tabular-nums">
+        <section
+          className="relative -mt-2 flex flex-col gap-3 overflow-hidden rounded-[28px] p-5 text-white shadow-[0_18px_36px_-18px_rgba(17,18,20,0.55)]"
+          style={{ background: `linear-gradient(150deg, ${shiftColor} 0%, color-mix(in srgb, ${shiftColor} 40%, #0b0b14) 100%)` }}
+        >
+          <span
+            className="pointer-events-none absolute -right-14 -bottom-20 size-56 rounded-full"
+            style={{ background: "radial-gradient(circle, rgba(255,255,255,0.22), transparent 70%)" }}
+            aria-hidden
+          />
+          <span className="pill self-start bg-white/15 text-[12.5px] font-bold text-white">
+            <i className="size-1.5 rounded-full bg-[#32d583] shadow-[0_0_0_3px_rgba(50,213,131,0.3)]" />
+            On shift · {clockedStore.name}
+          </span>
+          <p className="mt-1 font-heading text-[54px] leading-none font-extrabold tabular-nums">
             <ShiftTimer since={entry.clock_in} />
           </p>
-          <form action={startClose} className="mt-1">
+          <p className="-mt-1 text-[14px] font-semibold text-white/70">since {formatTime(entry.clock_in)}</p>
+          <form action={startClose} className="relative mt-2">
             <input type="hidden" name="store_id" value={clockedStore.id} />
             <input type="hidden" name="close_id" value={draftByStore.get(clockedStore.id)?.id ?? crypto.randomUUID()} />
-            <button className="flex min-h-14 w-full items-center justify-center rounded-xl bg-white text-lg font-semibold text-ink transition active:scale-[0.98]">
+            <button className="flex min-h-[58px] w-full items-center justify-center rounded-[18px] bg-white text-lg font-extrabold transition active:scale-[0.98]" style={{ color: `color-mix(in srgb, ${shiftColor} 35%, #0b0b14)` }}>
               {draftByStore.has(clockedStore.id) ? "Continue closing" : "Start closing"}
             </button>
           </form>
-          <p className="-mt-1 text-center text-[13px] text-[#98a2b3]">About 3 minutes · saves as you go</p>
+          <p className="relative -mt-1 text-center text-[13px] font-medium text-white/70">About 3 minutes · saves as you go</p>
         </section>
       ) : (
-        <>
-          <div>
-            <h1 className="font-heading text-[30px] leading-tight font-bold">
-              {greeting()}, {me.full_name.split(" ")[0]}
-            </h1>
-            <p className="mt-1 font-medium text-muted">{today}</p>
-          </div>
-          <ClockIn
-            stores={active.map(({ id, name, number, lat, lng, geofence_m }) => ({ id, name, number, lat, lng, geofence_m }))}
-            homeStoreId={me.home_store_id}
-          />
-        </>
+        <ClockIn
+          stores={active.map(({ id, name, number, lat, lng, geofence_m }) => ({ id, name, number, lat, lng, geofence_m }))}
+          homeStoreId={me.home_store_id}
+        />
       )}
 
-      <Link href="/messages" className="card flex items-center gap-3 px-4 py-3.5 active:bg-canvas">
-        <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#eef4ff] text-accent">
-          <Send size={17} aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Message owner</span>
-          <span className="block text-[13px] text-muted">Out of something, broken, delivery came, photos</span>
-        </span>
-        <ChevronRight size={18} className="text-faint" aria-hidden />
-      </Link>
+      {entry && streakCard}
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <Link href="/messages" className="card flex flex-col px-4 py-3.5 active:bg-canvas">
+          <span className="grid size-[38px] place-items-center rounded-xl bg-[#f4f3ff] text-[#6941c6]">
+            <Send size={18} aria-hidden />
+          </span>
+          <span className="mt-3 block text-[15px] font-extrabold">Message owner</span>
+          <span className="block text-[12.5px] font-medium text-muted">Out of stock, broken, photos</span>
+        </Link>
+        <Link href="/timesheet" className="card flex flex-col px-4 py-3.5 active:bg-canvas">
+          <span className="grid size-[38px] place-items-center rounded-xl bg-[#f1f0ec] text-[#3d4148]">
+            <Clock size={18} aria-hidden />
+          </span>
+          <span className="mt-3 block text-[15px] font-extrabold">My hours</span>
+          <span className="block text-[12.5px] font-medium text-muted">This week, fix a punch</span>
+        </Link>
+      </div>
 
       {entry && clockedStore && (
         <section className="card flex flex-col gap-3 p-4">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#f2f4f7] text-[#475467]">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#f1f0ec] text-[#4a4d53]">
               <Vault size={18} aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
@@ -226,7 +243,7 @@ export default async function HomePage({
           {drops.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {drops.map((d) => (
-                <li key={d.id} className="pill bg-[#f2f4f7] text-[#344054]">
+                <li key={d.id} className="pill bg-[#f1f0ec] text-[#3d4148]">
                   {formatCents(d.amount_cents)}
                   {d.drop_time ? ` · ${formatTime(`2000-01-01T${d.drop_time.slice(0, 5)}:00Z`, "UTC")}` : ""}
                 </li>
@@ -309,8 +326,6 @@ export default async function HomePage({
           {hasNotes ? notesList : <p className="text-sm text-muted">No notes yet. Leave one for the next shift.</p>}
         </section>
       )}
-      {entry && streakCard}
-
       {entry && (
         <form action={clockOut} className="self-center">
           <button className="min-h-11 px-3 text-sm font-semibold text-muted">Clock out without a close</button>

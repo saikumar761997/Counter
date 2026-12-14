@@ -68,7 +68,7 @@ export async function TeamTab({ store, now }: { store: Store; me: Profile; manag
           </span>
         </Link>
         {phone ? (
-          <a href={`tel:${phone.e164}`} className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f2f4f7] text-ink" aria-label={`Call ${e.full_name}`}>
+          <a href={`tel:${phone.e164}`} className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f1f0ec] text-ink" aria-label={`Call ${e.full_name}`}>
             <Phone size={17} aria-hidden />
           </a>
         ) : (
@@ -88,7 +88,7 @@ export async function TeamTab({ store, now }: { store: Store; me: Profile; manag
       <section>
         <SectionHead title={`Works here · ${team.length}`} href="/settings/employees/new" link="Add" />
         {team.length ? (
-          <ul className="card divide-y divide-[#f2f4f7] overflow-hidden">
+          <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
             {team.map((e) => {
               const parts = [
                 e.role === "manager" || e.role === "shift_lead" ? ROLE_LABEL[e.role] : null,
@@ -106,7 +106,7 @@ export async function TeamTab({ store, now }: { store: Store; me: Profile; manag
       {cover.length > 0 && (
         <section>
           <SectionHead title="Can cover here" />
-          <ul className="card divide-y divide-[#f2f4f7] overflow-hidden">
+          <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
             {cover.map((e) => {
               const n = timesHere.get(e.id) ?? 0;
               const from = e.home_store_id ? `From ${storeName.get(e.home_store_id) ?? "another store"}` : "No home store";

@@ -317,7 +317,7 @@ export function BinsStep({
               ref={(el) => {
                 if (el) rows.current.set(b.binId, el);
               }}
-              className={`scroll-mt-24 ${i ? "border-t border-[#f0f1f4]" : ""} ${isOpen ? "bg-[#f8f9ff]" : ""}`}
+              className={`scroll-mt-24 ${i ? "border-t border-[#f1f0ec]" : ""} ${isOpen ? "bg-[#f8f9ff]" : ""}`}
             >
               <button
                 type="button"
@@ -327,7 +327,7 @@ export function BinsStep({
               >
                 <span
                   className={`grid size-10 shrink-0 place-items-center rounded-[11px] font-heading text-[15px] font-bold ${
-                    isOpen ? "bg-ink text-white" : "bg-[#f2f4f7] text-[#344054]"
+                    isOpen ? "bg-ink text-white" : "bg-[#f1f0ec] text-[#3d4148]"
                   }`}
                 >
                   {b.binNo}
@@ -363,7 +363,7 @@ export function BinsStep({
                         ? "border-2 border-accent bg-white shadow-[0_0_0_4px_rgba(53,56,205,0.15)]"
                         : r.flags.length
                           ? "border-warn bg-white text-warn"
-                          : "border-[#d0d5dd] bg-white"
+                          : "border-[#d9d6cf] bg-white"
                     } ${v === "" && !finished[b.binId] ? "font-medium text-[#c4c9d2]" : ""}`}
                   >
                     {finished[b.binId] ? "—" : v !== "" ? v : base}
@@ -386,7 +386,7 @@ export function BinsStep({
                         type="checkbox"
                         checked={finished[b.binId]}
                         onChange={(e) => setFinished((f) => ({ ...f, [b.binId]: e.target.checked }))}
-                        className="size-5 accent-[#0e1116]"
+                        className="size-5 accent-[#111214]"
                       />
                       Pack sold out
                     </label>
@@ -474,7 +474,7 @@ export function BinsStep({
               >
                 <Camera size={16} aria-hidden /> Scan
               </button>
-              <button type="button" onClick={() => select(null)} className="grid size-9 place-items-center rounded-full bg-[#f2f4f7]" aria-label="Hide number pad">
+              <button type="button" onClick={() => select(null)} className="grid size-9 place-items-center rounded-full bg-[#f1f0ec]" aria-label="Hide number pad">
                 <ChevronDown size={18} aria-hidden />
               </button>
             </span>
@@ -485,7 +485,7 @@ export function BinsStep({
                 key={k}
                 type="button"
                 onClick={() => press(k)}
-                className="h-[52px] rounded-xl bg-[#f2f4f7] font-heading text-2xl font-semibold transition active:scale-95 active:bg-[#e4e7ec]"
+                className="h-[52px] rounded-xl bg-[#f1f0ec] font-heading text-2xl font-semibold transition active:scale-95 active:bg-[#e6e4df]"
               >
                 {k}
               </button>
@@ -493,7 +493,7 @@ export function BinsStep({
             <button
               type="button"
               onClick={() => press("del")}
-              className="grid h-[52px] place-items-center rounded-xl bg-[#f2f4f7] transition active:scale-95"
+              className="grid h-[52px] place-items-center rounded-xl bg-[#f1f0ec] transition active:scale-95"
               aria-label="Delete"
             >
               <Delete size={22} aria-hidden />
@@ -501,7 +501,7 @@ export function BinsStep({
             <button
               type="button"
               onClick={() => press("0")}
-              className="h-[52px] rounded-xl bg-[#f2f4f7] font-heading text-2xl font-semibold transition active:scale-95 active:bg-[#e4e7ec]"
+              className="h-[52px] rounded-xl bg-[#f1f0ec] font-heading text-2xl font-semibold transition active:scale-95 active:bg-[#e6e4df]"
             >
               0
             </button>

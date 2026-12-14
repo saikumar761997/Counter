@@ -10,7 +10,7 @@ export const STAT_CLS: Record<Stat["tone"], string> = {
 };
 
 export function StatusPill({ status }: { status: StoreHealth["status"] }) {
-  const cls = status.tone === "ok" ? "bg-[#ecfdf3] text-ok" : status.tone === "blue" ? "bg-[#eef4ff] text-accent" : "bg-[#f2f4f7] text-muted";
+  const cls = status.tone === "ok" ? "bg-[#ecfdf3] text-ok" : status.tone === "blue" ? "bg-[#eef4ff] text-accent" : "bg-[#f1f0ec] text-muted";
   return (
     <span className={`pill ${cls}`}>
       <span className="size-1.5 rounded-full bg-current" />
@@ -26,7 +26,7 @@ export function StreakBar({ recent, streak }: { recent: boolean[]; streak: numbe
   return (
     <div className="flex items-center gap-1 text-[12px] font-semibold text-muted">
       {Array.from({ length: 7 - last7.length }, (_, i) => (
-        <i key={`e${i}`} className="h-1.5 w-3.5 rounded-full bg-[#e4e7ec]" />
+        <i key={`e${i}`} className="h-1.5 w-3.5 rounded-full bg-[#e6e4df]" />
       ))}
       {last7.map((clean, i) => (
         <i key={i} className={`h-1.5 w-3.5 rounded-full ${clean ? "bg-[#12b76a]" : "bg-[#fda29b]"}`} />

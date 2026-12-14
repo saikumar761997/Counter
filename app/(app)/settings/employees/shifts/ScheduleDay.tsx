@@ -69,7 +69,7 @@ export function ScheduleDay({ day, dayLabel, weekdayName, back, stores }: Ctx & 
             </span>
           </div>
           {store.shifts.map((shift) => (
-            <div key={shift.id} className="flex gap-3 border-t border-[#f2f4f7] px-4 py-2">
+            <div key={shift.id} className="flex gap-3 border-t border-[#f1f0ec] px-4 py-2">
               <span className="w-[66px] shrink-0 pt-1.5 text-[12px] leading-tight font-bold text-muted">
                 {shift.name}
                 <span className="block font-semibold text-faint">{shift.times}</span>
@@ -96,7 +96,7 @@ export function ScheduleDay({ day, dayLabel, weekdayName, back, stores }: Ctx & 
                     >
                       <Avatar name={p.name} color={p.color} />
                       <span className="truncate">{p.name}</span>
-                      {p.oneDay && <span className="rounded-md bg-[#f2f4f7] px-1.5 py-0.5 text-[11px] font-semibold text-muted">this day</span>}
+                      {p.oneDay && <span className="rounded-md bg-[#f1f0ec] px-1.5 py-0.5 text-[11px] font-semibold text-muted">this day</span>}
                       {p.clockedIn && <span className="rounded-md bg-[#ecfdf3] px-1.5 py-0.5 text-[11px] font-semibold text-ok">in {p.clockedIn}</span>}
                     </button>
                   ),
@@ -116,7 +116,7 @@ export function ScheduleDay({ day, dayLabel, weekdayName, back, stores }: Ctx & 
             </div>
           ))}
           {store.shifts.length === 0 && (
-            <Link href="/settings/employees/shifts/setup" className="block border-t border-[#f2f4f7] px-4 py-3 text-[14px] font-semibold text-accent">
+            <Link href="/settings/employees/shifts/setup" className="block border-t border-[#f1f0ec] px-4 py-3 text-[14px] font-semibold text-accent">
               Set shift times for {store.name}
             </Link>
           )}
@@ -126,9 +126,9 @@ export function ScheduleDay({ day, dayLabel, weekdayName, back, stores }: Ctx & 
 
       {open && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end">
-          <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-[#0e1116]/40" />
+          <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-[#111214]/40" />
           <div className="pop-in relative mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[26px] bg-white px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),20px)]">
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#e4e7ec]" />
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#e6e4df]" />
             {open.kind === "fill" && <FillSheet {...ctx} o={open} onPick={(who) => setOpen({ kind: "confirm", store: open.store, shift: open.shift, who, replace: open.replace })} />}
             {open.kind === "confirm" && <ConfirmSheet {...ctx} o={open} onDone={close} />}
             {open.kind === "person" && (
@@ -161,7 +161,7 @@ function FillSheet({ dayLabel, o, onPick }: Ctx & { o: Extract<Open, { kind: "fi
         {o.replace ? ` · instead of ${first(o.replace.name)}` : ""}
       </p>
       <p className="mt-3.5 mb-2 text-[11.5px] font-extrabold tracking-wider text-muted uppercase">Who can take it</p>
-      {free.length === 0 && <p className="rounded-2xl bg-[#f2f4f7] px-3 py-3 text-[14px] text-muted">Nobody is free at that time.</p>}
+      {free.length === 0 && <p className="rounded-2xl bg-[#f1f0ec] px-3 py-3 text-[14px] text-muted">Nobody is free at that time.</p>}
       <ul className="flex flex-col gap-2">
         {free.map((c) => (
           <li key={c.id} className={`flex items-center gap-2.5 rounded-2xl border-[1.5px] px-3 py-2.5 ${c.best ? "border-ok bg-[#f6fef9]" : "border-line"}`}>
@@ -172,13 +172,13 @@ function FillSheet({ dayLabel, o, onPick }: Ctx & { o: Extract<Open, { kind: "fi
                 {c.best && <span className="ml-1.5 rounded-md bg-[#ecfdf3] px-1.5 py-0.5 text-[10.5px] text-ok">Best pick</span>}
                 {c.overtime && <span className="ml-1.5 rounded-md bg-[#fffaeb] px-1.5 py-0.5 text-[10.5px] text-[#b54708]">overtime</span>}
               </span>
-              <span className="block text-[12px] font-semibold text-[#475467]">
+              <span className="block text-[12px] font-semibold text-[#4a4d53]">
                 {c.why}
                 {c.knowsStore ? ` · knows ${o.store.name}` : ""} · {hours(c.weekMin)} this week
               </span>
             </span>
             {c.phone && (
-              <a href={smsHref(c.phone, ask(c))} className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f2f4f7]" aria-label={`Text ${first(c.name)}`}>
+              <a href={smsHref(c.phone, ask(c))} className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f1f0ec]" aria-label={`Text ${first(c.name)}`}>
                 <MessageSquare size={16} aria-hidden />
               </a>
             )}
@@ -202,7 +202,7 @@ function FillSheet({ dayLabel, o, onPick }: Ctx & { o: Extract<Open, { kind: "fi
 
 function Repeat({ weekdayName, dayLabel, value, onChange }: { weekdayName: string; dayLabel: string; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#f2f4f7] p-1">
+    <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#f1f0ec] p-1">
       {[
         ["day", `Just ${dayLabel.replace(/^\w+ /, "")}`],
         ["week", `Every ${weekdayName}`],
@@ -211,7 +211,7 @@ function Repeat({ weekdayName, dayLabel, value, onChange }: { weekdayName: strin
           key={v}
           type="button"
           onClick={() => onChange(v)}
-          className={`rounded-xl py-2.5 text-[14px] font-extrabold ${value === v ? "bg-white text-ink shadow-[0_1px_3px_rgba(16,24,40,0.12)]" : "text-[#475467]"}`}
+          className={`rounded-xl py-2.5 text-[14px] font-extrabold ${value === v ? "bg-white text-ink shadow-[0_1px_3px_rgba(16,24,40,0.12)]" : "text-[#4a4d53]"}`}
         >
           {label}
         </button>
@@ -287,7 +287,7 @@ function PersonSheet({ day, dayLabel, weekdayName, back, o, onSwap, onDone }: Ct
             </button>
           </li>
           {p.phone && (
-            <li className="flex gap-2 border-t border-[#f2f4f7] py-3">
+            <li className="flex gap-2 border-t border-[#f1f0ec] py-3">
               <a href={`tel:${p.phone}`} className="btn-secondary flex-1">
                 <Phone size={16} aria-hidden /> Call {name}
               </a>
@@ -350,8 +350,8 @@ function PersonSheet({ day, dayLabel, weekdayName, back, o, onSwap, onDone }: Ct
 
 function Row({ icon, title, sub, danger }: { icon: string; title: string; sub?: string; danger?: boolean }) {
   return (
-    <span className={`flex items-center gap-3 border-t border-[#f2f4f7] py-3 ${danger ? "text-[#d92d20]" : ""}`}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f2f4f7] text-[16px]">{icon}</span>
+    <span className={`flex items-center gap-3 border-t border-[#f1f0ec] py-3 ${danger ? "text-[#d92d20]" : ""}`}>
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f1f0ec] text-[16px]">{icon}</span>
       <span>
         <span className="block text-[15px] font-bold">{title}</span>
         {sub && <span className="block text-[12.5px] font-semibold text-muted">{sub}</span>}

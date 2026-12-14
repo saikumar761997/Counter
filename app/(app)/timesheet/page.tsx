@@ -104,7 +104,7 @@ export default async function TimesheetPage({
     const mineEdit = e.edited_by === me.id;
     return (
       <details className="mt-1 text-sm">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full bg-[#f2f4f7] px-2 py-0.5 text-xs font-semibold text-muted [&::-webkit-details-marker]:hidden">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full bg-[#f1f0ec] px-2 py-0.5 text-xs font-semibold text-muted [&::-webkit-details-marker]:hidden">
           <Pencil size={11} aria-hidden /> {e.added_by_employee ? "Added" : "Edited"}
         </summary>
         <p className="mt-1 text-muted">
@@ -261,7 +261,7 @@ export default async function TimesheetPage({
         const longCount = list.filter((e) => isLongShift(e, now)).length;
         const mine = uid === me.id;
         const body = (
-          <ul className="divide-y divide-[#f0f1f4]">
+          <ul className="divide-y divide-[#f1f0ec]">
             {list.map((e) => (
               <EntryRow key={e.id} e={e} mine={mine} />
             ))}
@@ -292,7 +292,7 @@ export default async function TimesheetPage({
                 {perDay.map((h, i) => (
                   <span
                     key={i}
-                    className={`flex-1 rounded-md ${h > 0 ? (i === todayIdx ? "bg-[#c7d7fe]" : "bg-ink") : "bg-[#f2f4f7]"}`}
+                    className={`flex-1 rounded-md ${h > 0 ? (i === todayIdx ? "bg-[#c7d7fe]" : "bg-ink") : "bg-[#f1f0ec]"}`}
                     style={{ height: `${h > 0 ? Math.max(14, (h / maxDay) * 100) : 8}%` }}
                   />
                 ))}
@@ -307,7 +307,7 @@ export default async function TimesheetPage({
             </section>
             <p className="-mb-1 px-1 text-sm font-medium text-muted">Tap Fix time on any shift. No need to ask anyone.</p>
             <section className="card px-4 py-1">
-              <ul className="divide-y divide-[#f0f1f4]">
+              <ul className="divide-y divide-[#f1f0ec]">
                 {[...list].reverse().map((e) => (
                   <EntryRow key={e.id} e={e} mine={mine} />
                 ))}

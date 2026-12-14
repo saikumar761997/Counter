@@ -59,7 +59,7 @@ export function MessageList({
   back?: string;
 }) {
   return (
-    <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+    <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
       {rows.map((m) => {
         const fresh = owner && needsLook(m);
         const bumpedRecently = !!m.last_bumped_at && nowMs() - new Date(m.last_bumped_at).getTime() < 3_600_000;
@@ -114,7 +114,7 @@ export function MessageList({
             {m.replies.length > 0 && (
               <ul className="flex flex-col gap-1.5">
                 {m.replies.map((r) => (
-                  <li key={r.id} className="rounded-xl bg-[#f2f4f7] px-3 py-2 text-[15px]">
+                  <li key={r.id} className="rounded-xl bg-[#f1f0ec] px-3 py-2 text-[15px]">
                     <span className="font-semibold">{owner ? first(personName, r.author_id) || "Owner" : "Owner"}:</span> {r.body}
                     <span className="ml-1.5 text-xs text-muted">{when(r.created_at)}</span>
                   </li>

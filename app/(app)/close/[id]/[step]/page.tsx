@@ -235,7 +235,7 @@ export default async function CloseStepPage({
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2 pt-4 text-center">
-              <span className="grid size-16 place-items-center rounded-full bg-[#f2f4f7] text-[#344054]">
+              <span className="grid size-16 place-items-center rounded-full bg-[#f1f0ec] text-[#3d4148]">
                 <Check size={32} strokeWidth={2.5} aria-hidden />
               </span>
               <h1 className="font-heading text-[28px] leading-tight font-bold">Close sent. Thanks, {first}.</h1>
@@ -349,7 +349,7 @@ export default async function CloseStepPage({
                               <Link
                                 key={n}
                                 href={`/close/${id}/bins?bin=${n}${editing ? "&edit=1" : ""}`}
-                                className="flex min-h-10 items-center rounded-full border border-[#d0d5dd] bg-white px-3.5 text-sm font-semibold"
+                                className="flex min-h-10 items-center rounded-full border border-[#d9d6cf] bg-white px-3.5 text-sm font-semibold"
                               >
                                 Bin {n}
                                 {price !== null ? ` · ${formatCents(price).replace(".00", "")}` : ""}

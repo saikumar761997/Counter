@@ -14,10 +14,10 @@ export function SetupTab({ store, isOwner }: { store: Store; isOwner: boolean })
   if (isOwner) items.unshift([`/settings/stores/${store.id}`, "Store details & hours", "Name, address, opening time, alerts", Settings2]);
   return (
     <>
-      <nav className="card divide-y divide-[#f2f4f7] overflow-hidden">
+      <nav className="card divide-y divide-[#f1f0ec] overflow-hidden">
         {items.map(([href, label, sub, Icon]) => (
           <Link key={href} href={href} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-canvas">
-            <span className="grid size-9 place-items-center rounded-[11px] bg-[#f2f4f7] text-[#344054]">
+            <span className="grid size-9 place-items-center rounded-[11px] bg-[#f1f0ec] text-[#3d4148]">
               <Icon size={18} aria-hidden />
             </span>
             <span className="flex-1">

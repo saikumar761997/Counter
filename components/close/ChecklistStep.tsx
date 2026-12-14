@@ -17,14 +17,14 @@ export function ChecklistStep({ tasks, done }: { tasks: Task[]; done: string[] }
           {n} of {tasks.length}
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-[#e4e7ec]">
+      <div className="h-2 overflow-hidden rounded-full bg-[#e6e4df]">
         <div className="h-full rounded-full bg-[#12b76a] transition-[width] duration-300" style={{ width: `${(n / tasks.length) * 100}%` }} />
       </div>
       <div className="card overflow-hidden">
         {tasks.map((t, i) => {
           const ticked = on.has(t.id);
           return (
-            <label key={t.id} className={`flex min-h-14 cursor-pointer items-center gap-3 px-4 ${i ? "border-t border-[#f0f1f4]" : ""}`}>
+            <label key={t.id} className={`flex min-h-14 cursor-pointer items-center gap-3 px-4 ${i ? "border-t border-[#f1f0ec]" : ""}`}>
               <input type="hidden" name="task" value={t.id} />
               <input type="hidden" name={`label_${t.id}`} value={t.label} />
               <input
@@ -43,7 +43,7 @@ export function ChecklistStep({ tasks, done }: { tasks: Task[]; done: string[] }
               />
               <span
                 className={`grid size-6 shrink-0 place-items-center rounded-lg border-2 transition peer-focus-visible:ring-4 peer-focus-visible:ring-accent/20 ${
-                  ticked ? "border-[#12b76a] bg-[#12b76a] text-white" : "border-[#d0d5dd]"
+                  ticked ? "border-[#12b76a] bg-[#12b76a] text-white" : "border-[#d9d6cf]"
                 }`}
               >
                 {ticked && <Check size={14} strokeWidth={3.2} aria-hidden />}

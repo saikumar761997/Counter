@@ -115,7 +115,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               href={`/settings/employees/shifts?day=${d}`}
               className={`flex flex-col items-center rounded-2xl pt-2 pb-1.5 ${sel ? "bg-ink text-white" : "card"} ${past && !sel ? "opacity-55" : ""}`}
             >
-              <span className={`text-[10.5px] font-bold ${sel ? "text-[#98a2b3]" : d === today ? "text-accent" : "text-faint"}`}>{WD[i]}</span>
+              <span className={`text-[10.5px] font-bold ${sel ? "text-[#9a9ea6]" : d === today ? "text-accent" : "text-faint"}`}>{WD[i]}</span>
               <span className="font-heading text-[18px] leading-tight font-extrabold">{Number(d.slice(-2))}</span>
               <span
                 className={`mt-1 grid h-[18px] min-w-5 place-items-center rounded-full px-1 text-[10.5px] font-extrabold ${

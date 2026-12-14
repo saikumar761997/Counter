@@ -77,13 +77,13 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <h2 className="section-title">Scratch bins</h2>
           <Link href={`/bins?store=${store.id}`} className="text-[13px] font-semibold text-muted">Manage bins</Link>
         </div>
-        <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+        <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
           {rows.map(({ bin, pack }) => {
             const left = pack ? ticketsLeft(pack) : 0;
             const low = pack ? almostOut(pack) : false;
             return (
               <li key={bin.id} className="flex items-center gap-3 px-4 py-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#f2f4f7] font-heading font-bold text-[#344054]">
+                <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#f1f0ec] font-heading font-bold text-[#3d4148]">
                   {bin.bin_no}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -93,11 +93,11 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                         <span className="truncate font-semibold">
                           {pack.game_name.includes("$") ? pack.game_name : `${formatCents(pack.price_cents)} · ${pack.game_name}`}
                         </span>
-                        <span className={`shrink-0 text-sm font-semibold tabular-nums ${low ? "text-amber" : "text-[#344054]"}`}>
+                        <span className={`shrink-0 text-sm font-semibold tabular-nums ${low ? "text-amber" : "text-[#3d4148]"}`}>
                           {left} left
                         </span>
                       </span>
-                      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#f2f4f7]">
+                      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#f1f0ec]">
                         <i
                           className={`block h-full rounded-full ${low ? "bg-[#f79009]" : "bg-[#12b76a]"}`}
                           style={{ width: `${Math.max(3, (left / pack.pack_size) * 100)}%` }}
@@ -120,7 +120,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <h2 className="section-title">Cartons</h2>
           <span className="text-[13px] text-muted">{last ? `Counted at ${formatDay(last.submitted_at)} close` : "No close yet"}</span>
         </div>
-        <ul className="card divide-y divide-[#f0f1f4] overflow-hidden">
+        <ul className="card divide-y divide-[#f1f0ec] overflow-hidden">
           {cartons.map((c) => (
             <li key={c.brand_name} className="flex items-center justify-between px-4 py-3">
               <span className="font-medium">{c.brand_name}</span>

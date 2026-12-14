@@ -65,7 +65,7 @@ export function PhotosStep({
               <Check size={18} strokeWidth={2.5} aria-hidden />
             </span>
           ) : (
-            <Camera size={24} className="text-[#475467]" aria-hidden />
+            <Camera size={24} className="text-[#4a4d53]" aria-hidden />
           )}
           {busy === kind ? "Uploading…" : label}
           {counts[kind] ? <span className="text-xs font-medium text-ok">{counts[kind]} added</span> : null}

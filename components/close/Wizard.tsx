@@ -24,7 +24,7 @@ export function WizardHeader({ step, storeName, inForm = true }: { step: Step; s
       </div>
       <div className="flex gap-1" aria-hidden>
         {BAR.map((b, i) => (
-          <span key={b} className={`h-1.5 flex-1 rounded-full transition-colors ${at === -1 || i <= at ? "bg-ink" : "bg-[#e4e7ec]"}`} />
+          <span key={b} className={`h-1.5 flex-1 rounded-full transition-colors ${at === -1 || i <= at ? "bg-ink" : "bg-[#e6e4df]"}`} />
         ))}
       </div>
       {at >= 0 && <h1 className="mt-2 font-heading text-[26px] leading-tight font-bold">{STEP_LABEL[s]}</h1>}
@@ -68,7 +68,7 @@ export function MoneyField({
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-semibold text-[#344054]">{label}</span>
+      <span className="text-sm font-semibold text-[#3d4148]">{label}</span>
       <div className="relative">
         <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-xl text-faint">$</span>
         <input

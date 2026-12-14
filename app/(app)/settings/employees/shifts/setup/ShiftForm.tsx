@@ -58,11 +58,11 @@ export function ShiftForm({
       <div className="flex items-center justify-between">
         <span className="text-[14px] font-semibold">People needed</span>
         <span className="flex items-center gap-1">
-          <button type="button" onClick={() => setNeeded((n) => Math.max(1, n - 1))} className="grid size-10 place-items-center rounded-xl bg-[#f2f4f7] text-lg font-bold" aria-label="Fewer">
+          <button type="button" onClick={() => setNeeded((n) => Math.max(1, n - 1))} className="grid size-10 place-items-center rounded-xl bg-[#f1f0ec] text-lg font-bold" aria-label="Fewer">
             −
           </button>
           <span className="w-8 text-center font-heading text-lg font-bold tabular-nums">{needed}</span>
-          <button type="button" onClick={() => setNeeded((n) => Math.min(5, n + 1))} className="grid size-10 place-items-center rounded-xl bg-[#f2f4f7] text-lg font-bold" aria-label="More">
+          <button type="button" onClick={() => setNeeded((n) => Math.min(5, n + 1))} className="grid size-10 place-items-center rounded-xl bg-[#f1f0ec] text-lg font-bold" aria-label="More">
             +
           </button>
         </span>

@@ -15,22 +15,19 @@ export function TabBar({ tabs }: { tabs: Tab[] }) {
     Math.max(-1, ...t.match.map((m) => (m === "/" ? (path === "/" ? 1 : -1) : path === m || path.startsWith(`${m}/`) ? m.length : -1)));
   const best = tabs.reduce<{ href: string; s: number }>((b, t) => (score(t) > b.s ? { href: t.href, s: score(t) } : b), { href: "", s: -1 });
   return (
-    <nav
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
-      aria-label="Main"
-    >
-      <ul className="mx-auto flex max-w-md">
+    <nav className="fixed inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),14px)]" aria-label="Main">
+      <ul className="flex gap-0.5 rounded-[30px] bg-white/90 p-1.5 shadow-[0_10px_30px_rgba(20,20,10,0.14),0_0_0_1px_rgba(0,0,0,0.04)] backdrop-blur-xl">
         {tabs.map((t) => {
           const on = t.href === best.href;
           const Icon = ICONS[t.icon] ?? House;
           return (
-            <li key={t.href} className="flex-1">
+            <li key={t.href}>
               <Link
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-14 select-none flex-col items-center justify-center gap-1 pt-1 text-[11px] font-semibold transition-colors ${on ? "text-ink" : "text-faint"}`}
+                className={`flex min-h-12 select-none items-center gap-2 rounded-3xl px-[18px] text-[14.5px] font-bold transition-colors ${on ? "bg-ink text-white" : "text-[#7d8189] active:bg-black/5"}`}
               >
-                <Icon aria-hidden size={23} strokeWidth={on ? 2.2 : 1.9} />
+                <Icon aria-hidden size={20} strokeWidth={on ? 2.2 : 1.9} />
                 {t.label}
               </Link>
             </li>

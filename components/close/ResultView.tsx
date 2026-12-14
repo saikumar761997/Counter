@@ -10,10 +10,10 @@ export function CheckList({ checks }: { checks: CheckRow[] }) {
   return (
     <ul className="card overflow-hidden">
       {checks.map((c, i) => (
-        <li key={c.key} className={`flex items-center gap-3 px-4 py-3 ${i ? "border-t border-[#f0f1f4]" : ""}`}>
+        <li key={c.key} className={`flex items-center gap-3 px-4 py-3 ${i ? "border-t border-[#f1f0ec]" : ""}`}>
           <span
             className={`grid size-9 shrink-0 place-items-center rounded-[11px] ${
-              c.status === "ok" ? "bg-[#ecfdf3] text-[#079455]" : c.status === "flag" ? "bg-[#fffaeb] text-amber" : "bg-[#f2f4f7] text-[#475467]"
+              c.status === "ok" ? "bg-[#ecfdf3] text-[#079455]" : c.status === "flag" ? "bg-[#fffaeb] text-amber" : "bg-[#f1f0ec] text-[#4a4d53]"
             }`}
           >
             {c.status === "ok" ? <Check size={18} strokeWidth={2.5} aria-hidden /> : c.status === "flag" ? <Search size={17} aria-hidden /> : <Info size={17} aria-hidden />}

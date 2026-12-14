@@ -206,7 +206,7 @@ export default async function StoreDetailPage({
                       <form action={resolveFlag} className="mt-2 flex gap-2">
                         <input type="hidden" name="store_id" value={id} />
                         <input type="hidden" name="flag_id" value={f.id as string} />
-                        <input name="note" required placeholder="What did you find?" className="min-h-11 flex-1 rounded-lg border border-[#d0d5dd] bg-white px-3" />
+                        <input name="note" required placeholder="What did you find?" className="min-h-11 flex-1 rounded-lg border border-[#d9d6cf] bg-white px-3" />
                         <button className="btn-secondary min-h-11 px-3 text-ok">Mark resolved</button>
                       </form>
                     )}
