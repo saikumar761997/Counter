@@ -44,7 +44,7 @@ export default async function MorePage() {
           .select("store_id, business_date, balanced, cash_over_short_cents, counted_scratch_cents")
           .in("store_id", ids)
           .eq("status", "submitted")
-          .gte("business_date", addDays(monday, -7))
+          .gte("business_date", addDays(today, -14))
       : none,
     listEntries(monday, addDays(monday, 7)),
     isOwner ? listEntries(period.start, period.end) : Promise.resolve([]),
@@ -54,21 +54,25 @@ export default async function MorePage() {
     isOwner ? supabase.from("carton_brands").select("name").eq("active", true) : none,
   ]);
 
-  // The week so far vs the same days last week.
+  // The last 7 nights (ending tonight once tonight is closed) vs the 7 before. A rolling window,
+  // so Monday afternoon shows a full week instead of zeros and "▼ 100%".
   const closes = (closesRes.data ?? []) as CloseRow[];
+  const end = closes.some((c) => c.business_date === today) ? today : addDays(today, -1);
+  const from = addDays(end, -6);
   const thisWeek = closes.filter((c) => c.business_date >= monday);
-  const lastWeek = closes.filter((c) => c.business_date < monday && c.business_date <= addDays(today, -7));
-  const scratch = thisWeek.reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0);
-  const scratchBefore = lastWeek.reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0);
-  const change = scratchBefore > 0 ? Math.round(((scratch - scratchBefore) / scratchBefore) * 100) : null;
-  const cash = thisWeek.reduce((s, c) => s + Number(c.cash_over_short_cents ?? 0), 0);
-  const shortCount = thisWeek.filter((c) => Number(c.cash_over_short_cents ?? 0) < 0).length;
-  const balanced = thisWeek.filter((c) => c.balanced === true).length;
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const perDay = days.map((d) => thisWeek.filter((c) => c.business_date === d).reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0));
+  const recent = closes.filter((c) => c.business_date >= from && c.business_date <= end);
+  const before = closes.filter((c) => c.business_date >= addDays(from, -7) && c.business_date < from);
+  const scratch = recent.reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0);
+  const scratchBefore = before.reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0);
+  const change = scratchBefore > 0 && before.length >= recent.length ? Math.round(((scratch - scratchBefore) / scratchBefore) * 100) : null;
+  const cash = recent.reduce((s, c) => s + Number(c.cash_over_short_cents ?? 0), 0);
+  const shortCount = recent.filter((c) => Number(c.cash_over_short_cents ?? 0) < 0).length;
+  const balanced = recent.filter((c) => c.balanced === true).length;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
+  const perDay = days.map((d) => recent.filter((c) => c.business_date === d).reduce((s, c) => s + Number(c.counted_scratch_cents ?? 0), 0));
   const maxDay = Math.max(1, ...perDay);
   const balancedBy = new Map<string, number>();
-  for (const c of thisWeek) if (c.balanced) balancedBy.set(c.store_id, (balancedBy.get(c.store_id) ?? 0) + 1);
+  for (const c of recent) if (c.balanced) balancedBy.set(c.store_id, (balancedBy.get(c.store_id) ?? 0) + 1);
   const best = [...balancedBy.entries()].sort((a, b) => b[1] - a[1])[0];
   const bestName = best ? shortStoreName(stores.find((s) => s.id === best[0])?.name ?? "") : null;
 
@@ -172,8 +176,8 @@ export default async function MorePage() {
       {isOwner && (
         <section className="card -mt-2 px-4 pt-4 pb-3.5">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="eyebrow">This week, all stores</h2>
-            <span className="text-[12px] font-semibold text-faint">{thisWeek.length} closes</span>
+            <h2 className="eyebrow">Last 7 nights, all stores</h2>
+            <span className="text-[12px] font-semibold text-faint">{recent.length} closes</span>
           </div>
           <div className="grid grid-cols-3 gap-1">
             <div>
@@ -181,7 +185,7 @@ export default async function MorePage() {
               <p className="text-[12px] font-semibold text-muted">scratch sold</p>
               {change !== null && (
                 <p className={`text-[11.5px] font-extrabold ${change >= 0 ? "text-ok" : "text-[#c4320a]"}`}>
-                  {change >= 0 ? "▲" : "▼"} {Math.abs(change)}% vs last week
+                  {change === 0 ? "Same as the week before" : `${change > 0 ? "▲" : "▼"} ${Math.abs(change)}% vs the week before`}
                 </p>
               )}
             </div>
@@ -196,7 +200,7 @@ export default async function MorePage() {
             <div>
               <p className="font-heading text-[20px] font-extrabold tnum">
                 {balanced}
-                <span className="text-[15px] text-faint">/{thisWeek.length}</span>
+                <span className="text-[15px] text-faint">/{recent.length}</span>
               </p>
               <p className="text-[12px] font-semibold text-muted">balanced</p>
               {bestName && <p className="text-[11.5px] font-extrabold text-ok">best: {bestName}</p>}
@@ -206,15 +210,15 @@ export default async function MorePage() {
             {perDay.map((v, i) => (
               <i
                 key={days[i]}
-                className={`block flex-1 rounded-[5px] ${days[i] === today ? "bg-ink" : days[i] > today ? "bg-[#f1f0ec]" : "bg-[#e4e3de]"}`}
-                style={{ height: days[i] > today ? "12%" : `${Math.max(12, (v / maxDay) * 100)}%` }}
+                className={`block flex-1 rounded-[5px] ${days[i] === end ? "bg-ink" : "bg-[#e4e3de]"}`}
+                style={{ height: `${Math.max(12, (v / maxDay) * 100)}%` }}
               />
             ))}
           </div>
           <div className="mt-1 flex gap-[5px]">
-            {WD.map((d, i) => (
-              <span key={i} className={`flex-1 text-center text-[10.5px] font-bold ${days[i] === today ? "text-ink" : "text-faint"}`}>
-                {d}
+            {days.map((day) => (
+              <span key={day} className={`flex-1 text-center text-[10.5px] font-bold ${day === end ? "text-ink" : "text-faint"}`}>
+                {WD[weekdayOf(day)]}
               </span>
             ))}
           </div>

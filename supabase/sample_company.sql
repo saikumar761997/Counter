@@ -1,4 +1,4 @@
--- Sample company for demos: "Granite Fuel (sample)", a separate org with 4 stores, 10 staff,
+-- Sample company for demos: "Granite Fuel (sample)", a separate org with 4 stores, 13 staff,
 -- two weeks of closes, hours, pay rates, a weekly schedule and open requests. Everything is
 -- dated from today, so re-run it on the day of a demo. It never touches any other org.
 -- Re-running wipes and rebuilds the sample org's activity (people, stores and logins are kept).
@@ -38,7 +38,7 @@ begin
   create temp table demo_people (key text, id uuid, name text, login text, pin text, role public.app_role,
                                  home int, rate int, phone text, extra int[], manages int[]) on commit drop;
   insert into demo_people values
-    ('owner', owner_id, 'Owner (sample)', 'demo@counter.demo', '202612', 'owner', 1, null, '6035550100', '{}', '{}'),
+    ('owner', owner_id, 'Alex Morgan', 'demo@counter.demo', '202612', 'owner', 1, null, '6035550100', '{}', '{}'),
     ('maria', '00000000-0000-4000-8000-00000000d0b1', 'Maria Lopez', 'demo.manager@counter.demo', '246824', 'manager', 1, 1950, '6035550111', '{2}', '{1,2}'),
     ('kevin', '00000000-0000-4000-8000-00000000d0b2', 'Kevin Tran', 'zz.kevin@counter.demo', '864200', 'shift_lead', 2, 1700, '6035550112', '{1}', '{}'),
     ('priya', '00000000-0000-4000-8000-00000000d0b3', 'Priya Patel', 'zz.priya@counter.demo', '864201', 'cashier', 3, 1600, '6035550113', '{}', '{}'),
@@ -48,13 +48,17 @@ begin
     ('sofia', '00000000-0000-4000-8000-00000000d0b7', 'Sofia Reyes', 'zz.sofia@counter.demo', '864204', 'cashier', 2, 1600, '6035550117', '{}', '{}'),
     ('derek', '00000000-0000-4000-8000-00000000d0b8', 'Derek Wong', 'zz.derek@counter.demo', '864205', 'cashier', 3, 1550, '6035550118', '{}', '{}'),
     ('nina',  '00000000-0000-4000-8000-00000000d0b9', 'Nina Shah', 'zz.nina@counter.demo', '864206', 'cashier', 1, 1500, '6035550119', '{2}', '{}'),
-    ('luis',  '00000000-0000-4000-8000-00000000d0c1', 'Luis Ortiz', 'zz.luis@counter.demo', '864207', 'cashier', 4, 1550, '6035550120', '{2,3}', '{}');
+    ('luis',  '00000000-0000-4000-8000-00000000d0c1', 'Luis Ortiz', 'zz.luis@counter.demo', '864207', 'cashier', 4, 1550, '6035550120', '{2,3}', '{}'),
+    ('emma',  '00000000-0000-4000-8000-00000000d0c2', 'Emma Clarke', 'zz.emma@counter.demo', '864208', 'cashier', 3, 1550, '6035550121', '{}', '{}'),
+    ('omar',  '00000000-0000-4000-8000-00000000d0c3', 'Omar Haddad', 'zz.omar@counter.demo', '864209', 'cashier', 4, 1600, '6035550122', '{}', '{}'),
+    ('ben',   '00000000-0000-4000-8000-00000000d0c4', 'Ben Carter', 'zz.ben@counter.demo', '864210', 'cashier', 2, 1500, '6035550123', '{}', '{}');
 
   for v_shift in select * from demo_people loop
     perform private.demo_user(v_shift.id, v_shift.login, v_shift.pin);
     insert into public.profiles (id, org_id, full_name, email, role, home_store_id, contact_phone)
     values (v_shift.id, org, v_shift.name, v_shift.login, v_shift.role, st[v_shift.home], v_shift.phone)
-    on conflict (id) do nothing;
+    on conflict (id) do update set full_name = excluded.full_name, role = excluded.role, active = true,
+      home_store_id = excluded.home_store_id, contact_phone = excluded.contact_phone;
   end loop;
   -- Nina is the newest hire.
   update public.profiles set created_at = now() - interval '4 days' where id = '00000000-0000-4000-8000-00000000d0b9';
@@ -87,9 +91,9 @@ begin
   delete from public.store_access where org_id = org;
 
   insert into public.store_access (org_id, user_id, store_id, kind)
-  select org, p.id, st[x], 'allowed' from demo_people p, unnest(p.extra) x
+  select org, p.id, st[x], 'allowed'::public.store_access_kind from demo_people p, unnest(p.extra) x
   union all
-  select org, p.id, st[x], 'manages' from demo_people p, unnest(p.manages) x;
+  select org, p.id, st[x], 'manages'::public.store_access_kind from demo_people p, unnest(p.manages) x;
 
   insert into public.employee_pay (user_id, org_id, hourly_rate_cents, updated_by)
   select id, org, rate, owner_id from demo_people where rate is not null;
@@ -105,17 +109,17 @@ begin
     insert into demo_shifts values (s, 'C', v_bin);
   end loop;
 
-  -- weekday 0 = Monday. Concord and Bedford have nobody on Saturday's close (gaps to fill).
+  -- weekday 0 = Monday. Five days or fewer each; Maria picks up Saturday's close (her overtime).
   create temp table demo_roster (store int, kind text, who text, days int[]) on commit drop;
   insert into demo_roster values
     (1, 'O', 'maria', '{0,1,2,3,4}'), (1, 'O', 'nina', '{5,6}'),
-    (1, 'C', 'jake', '{0,1,2,3,6}'), (1, 'C', 'nina', '{4}'), (1, 'C', 'kevin', '{5}'),
+    (1, 'C', 'jake', '{0,1,2,3,6}'), (1, 'C', 'nina', '{4}'), (1, 'C', 'maria', '{5}'),
     (2, 'O', 'kevin', '{0,1,2,3,4}'), (2, 'O', 'luis', '{5,6}'),
-    (2, 'C', 'sofia', '{0,1,2,3,4}'), (2, 'C', 'kevin', '{6}'),
+    (2, 'C', 'sofia', '{0,1,2,3,4}'), (2, 'C', 'ben', '{5,6}'),
     (3, 'O', 'priya', '{0,1,2,3,4}'), (3, 'O', 'derek', '{5,6}'),
-    (3, 'C', 'derek', '{0,1,2,3,4}'), (3, 'C', 'priya', '{6}'),
+    (3, 'C', 'emma', '{0,1,2,5,6}'), (3, 'C', 'derek', '{3,4}'),
     (4, 'O', 'aisha', '{0,1,2,3,4}'), (4, 'O', 'tom', '{5,6}'),
-    (4, 'C', 'tom', '{0,1,2,3}'), (4, 'C', 'luis', '{4}'), (4, 'C', 'aisha', '{5,6}');
+    (4, 'C', 'omar', '{0,1,2,5,6}'), (4, 'C', 'tom', '{3}'), (4, 'C', 'luis', '{4}');
   insert into public.shift_assignments (org_id, shift_id, user_id, weekday)
   select org, sh.id, p.id, x from demo_roster r
     join demo_shifts sh on sh.store = r.store and sh.kind = r.kind
@@ -161,30 +165,26 @@ begin
     (org, 'closing', 'Take out trash and recycling', 4);
 
   -- Hours: two weeks of history plus today's openers (done) and closers (on now) ----------------
-  for k in 14..0 by -1 loop
+  for k in reverse 14..0 loop
     d := today - k;
     wd := (extract(isodow from d)::int + 6) % 7;
     for v_shift in
       select r.store, r.kind, p.id as uid, p.key from demo_roster r join demo_people p on p.key = r.who
        where wd = any(r.days)
-      union all  -- past Saturday closes were covered by someone
-      select 2, 'C', '00000000-0000-4000-8000-00000000d0b7'::uuid, 'sofia' where wd = 5 and k > 0
-      union all
-      select 3, 'C', '00000000-0000-4000-8000-00000000d0b3'::uuid, 'priya' where wd = 5 and k > 0
     loop
       continue when k = 0 and v_shift.key = 'sofia';             -- on leave today
       continue when k = 0 and v_shift.kind = 'C' and v_shift.store = 2;
-      v_in := ((d + (case v_shift.kind when 'O' then time '05:52' else time '13:52' end)) at time zone 'America/New_York')
-              + make_interval(mins => floor(random() * 14)::int);
-      v_out := ((d + (case v_shift.kind when 'O' then time '14:02' else time '22:10' end)) at time zone 'America/New_York')
-              + make_interval(mins => floor(random() * 16)::int);
+      v_in := ((d + (case v_shift.kind when 'O' then time '05:55' else time '13:55' end)) at time zone 'America/New_York')
+              + make_interval(mins => floor(random() * 9)::int);
+      v_out := ((d + (case v_shift.kind when 'O' then time '13:50' else time '21:50' end)) at time zone 'America/New_York')
+              + make_interval(mins => floor(random() * 11)::int);
       if v_out > now() then v_out := null; end if;
       continue when v_in > now();
       insert into public.time_entries (org_id, user_id, store_id, clock_in, clock_out, business_date)
       values (org, v_shift.uid, st[v_shift.store], v_in, v_out, d);
     end loop;
   end loop;
-  -- Kevin works six days (48h), so he shows overtime on Pay.
+  -- Maria works six days (48h), so she shows overtime on Pay.
   -- Jake forgot to clock in on his last shift and added it himself: an FYI on the owner's Today.
   update public.time_entries
      set added_by_employee = true, edited_at = now() - interval '3 hours', edited_by = user_id, edit_minutes = 480
@@ -194,14 +194,12 @@ begin
   -- Closes: one per store per night for the last 14 nights ----------------------------------
   for s in 1..4 loop
     v_prev := ((today - 14) + time '06:00') at time zone 'America/New_York';
-    for k in 14..1 by -1 loop
+    for k in reverse 14..1 loop
       d := today - k;
       wd := (extract(isodow from d)::int + 6) % 7;
-      select coalesce(
-        (select p.id from demo_roster r join demo_people p on p.key = r.who where r.store = s and r.kind = 'C' and wd = any(r.days) limit 1),
-        case s when 2 then '00000000-0000-4000-8000-00000000d0b7'::uuid else '00000000-0000-4000-8000-00000000d0b3'::uuid end)
-        into v_who;
-      v_sub := ((d + time '22:04') at time zone 'America/New_York') + make_interval(mins => floor(random() * 14)::int);
+      select p.id into v_who from demo_roster r join demo_people p on p.key = r.who
+       where r.store = s and r.kind = 'C' and wd = any(r.days) limit 1;
+      v_sub := ((d + time '21:38') at time zone 'America/New_York') + make_interval(mins => floor(random() * 10)::int);
       v_close := gen_random_uuid();
       v_drawer := 15000 + floor(random() * 6000)::int;
       v_drops := (2 + floor(random() * 2)::int) * 50000 + floor(random() * 20000)::int;
